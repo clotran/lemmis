@@ -69,7 +69,10 @@
    ["macro.cljf" "->>(f(args..., x), rest...)" "->>(f(x, args...), rest...)" "->> threads first" :macro]
    ["macro.cljf" "do i = 0, (n) - 1" "do i = 0, (n)" "dotimes runs one time too many" :macro]
    ["macro.cljf" "(and (map? v) (:block v))" "(and (map? v) false)" "a block is not spliced" :macro]
-   ["macro.cljf" "(too-deep! path t depth)\n            (recur (inc j)" "(recur (inc j)" "expression recursion is not limited" :macro]])
+   ["macro.cljf" "(too-deep! path t depth)\n            (recur (inc j)" "(recur (inc j)" "expression recursion is not limited" :macro]
+   ["fortran.cljf" "(str \"      r = \" (ex ctx (:a e)))" "(str \"      r = \" (ex ctx (:b e)))" "if? takes its else value when the test holds" :macro]
+   ["fortran.cljf" "(when (= 1 (:rank t)) (str \"(\" (or (:lo t) 1) \":)\"))" "nil" "an array an if? reads is passed as a scalar" :macro]
+   ["typer.cljf" "(when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))" "(when false" "if? values of different types are accepted" :macro]])
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 

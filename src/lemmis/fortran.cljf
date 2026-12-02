@@ -57,6 +57,7 @@
     :paren (str "(" (ex ctx (:a e)) ")")
     :un (if (= "not" (:o e)) (str ".not. " (ex ctx (:a e))) (str (:o e) (ex ctx (:a e))))
     :bin (str (ex ctx (:a e)) " " (bin-text (:o e) (:o e)) " " (ex ctx (:b e)))
+    :iff (str ((:helper! ctx) {:iff e}) "(" (str/join ", " (map (comp fname first) (:free e))) ")")
     :pipe (pipe-text ctx e)))
 
 ;; ---- types and declarations
@@ -203,6 +204,20 @@
      (when (#{"maxval" "minval"} red) [(str "    if (n == 0) error stop '" red " of an empty sequence'")])
      [(str "  end function " nm)])))
 
+(defn- iff-lines
+  "The function of an if?: its variables as intent(in) arguments, an IF of its two values."
+  [ctx nm e]
+  (let [decl (fn [[n t]] (str "    " (t-text t) ", intent(in) :: " (fname n) (when (= 1 (:rank t)) (str "(" (or (:lo t) 1) ":)"))))]
+    (concat [(str "  " (when (:pure? e) "pure ") "function " nm "(" (str/join ", " (map (comp fname first) (:free e))) ") result(r)")]
+            (map decl (:free e))
+            [(str "    " (t-text (:t e)) " :: r")
+             (str "    if (" (ex ctx (:c e)) ") then")
+             (str "      r = " (ex ctx (:a e)))
+             "    else"
+             (str "      r = " (ex ctx (:b e)))
+             "    end if"
+             (str "  end function " nm)])))
+
 ;; ---- procedures and units
 (defn- val-decls [p]
   (map (fn [v] (str (t-text (:t v)) " :: " (:fname v))) (:vals p)))
@@ -250,7 +265,11 @@
          main (when-not mod? (doall (concat (map #(str "  " %) (spec-lines ctx (:specs unit)))
                                             (map #(str "  " %) (val-decls (:main unit)))
                                             (block ctx (:body (:main unit)) 1))))
-         helper-text (mapcat (fn [[hn stage]] (helper-lines hn (:in (first (:loop stage))) stage)) @helpers)
+         helper-text (loop [i 0 out []]   ; a helper may register more (an if? inside an if?)
+                       (if (< i (count @helpers))
+                         (let [[hn stage] (nth @helpers i)]
+                           (recur (inc i) (into out (if (:iff stage) (iff-lines ctx hn (:iff stage)) (helper-lines hn (:in (first (:loop stage))) stage)))))
+                         out))
          uses (concat (keep use-line (:uses unit)) (when (:tagged opts) ["use lms_tagio"]))
          contains (concat procs helper-text)]
      (str/join "\n"

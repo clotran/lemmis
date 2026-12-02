@@ -335,9 +335,37 @@
           (when (and sub? (not= :nil (:ret v))) (fail env e (str n " is a function for these arguments, not a subroutine")))
           [(when-not sub? (assoc (ts-type (:ret v)) :rank 0)) args]))))
 
+(defn- iff-free
+  "The variables (name, type) an if? reads, and whether it calls no procedure of the module (so the helper is pure)."
+  [env node]
+  (let [kids (fn [n] (concat (keep n [:a :b :c :init :re :im]) (:args n) (:stages n) (:items n) (vals (:kwargs n))))
+        nodes (tree-seq map? (fn [n] (filter map? (kids n))) node)
+        vs (distinct (keep #(when (and (#{:name :ref} (:op %)) (get-in env [:vars (:v %)])) (:v %)) nodes))]
+    {:free (mapv (fn [n] [n (get-in env [:vars n])]) (sort vs))
+     :pure? (not-any? #(contains? % :actuals) nodes)}))
+
+(defn- iff-type
+  "if?(test, a, b): the lazy conditional (clotran's if). Tier A as one function of the variables it reads."
+  [env e]
+  (when-not (and (= 3 (count (:args e))) (empty? (:kwargs e))) (fail env e "if? takes a test and two values"))
+  (let [[c a b] (mapv #(tx env %) (:args e))
+        _ (need-logical env (first (:args e)) (:t c) "the test of if?")
+        [ta tb] [(:t a) (:t b)]]
+    (if (some clj? [(:t c) ta tb])
+      (assoc e :args [c a b] :t {:k :clj})
+      (do (scalar! env (second (:args e)) ta "a value of if?") (scalar! env (nth (:args e) 2) tb "a value of if?")
+          (when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))
+            (fail env (nth (:args e) 2) (str "the two values of if? have different types: " (tname ta) " and " (tname tb) " (convert one)")))
+          (let [node (assoc e :op :iff :c c :a a :b b :t (select-keys ta [:k :len]))
+                {:keys [free pure?]} (iff-free env node)]
+            (if (some #(:val? (second %)) free)
+              (assoc e :args [c a b] :t (find! env e "B001" "if? reads a val" "a val is a Clojure value; use a declared variable"))
+              (assoc node :free free :pure? pure?)))))))
+
 (defn- ref-type [env e]
   (let [n (:v e) v (get-in env [:vars n]) g (get-in env [:globals n])]
     (cond
+      (and (= "if?" n) (= :name (:fname e)) (not v) (not g)) (iff-type env e)
       (= :cname (:fname e))
       (let [args (mapv #(tx env %) (:args e))]
         (assoc e :args args :t (find! env e "B003" (str "calls the Clojure function " n) "its result is a Clojure value; write the computation as a Fortran procedure of the module")))

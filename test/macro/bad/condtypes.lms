@@ -1,0 +1,8 @@
+module condtypes
+  implicit none
+contains
+  subroutine run()
+    integer :: i
+    i = cond(i > 0, 1, 2.0)
+  end subroutine run
+end module condtypes

@@ -41,6 +41,12 @@ macro stmt doseq(x, coll, body...)
     body...
   end do
 end macro
+macro expr cond(c, a, b)
+  if?(c, a, b)
+end macro
+macro expr cond(c, a, rest...)
+  if?(c, a, cond(rest...))
+end macro
 macro expr ->(x, f(args...), rest...)
   ->(f(x, args...), rest...)
 end macro

@@ -191,6 +191,8 @@
 (defn ref-form [env e]
   (let [n (:v e) v (get-in env [:vars n]) g (get-in env [:globals n])]
     (cond
+      (and (= "if?" n) (= :name (:fname e)) (not v) (not g) (= 3 (count (:args e))))
+      (m env e (list* 'if (map #(ex env %) (:args e))))
       (= :cname (:fname e)) (do (when (seq (:kwargs e)) (fail env e "keyword arguments to a Clojure function are refused"))
                                 (m env e (list* (symbol n) (map #(ex env %) (:args e)))))
       (and v (= 1 (:rank v))) (aref env e v)
