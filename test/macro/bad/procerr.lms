@@ -1,0 +1,9 @@
+macro proc expr broken = `mprocs/broken`
+module procerr
+  implicit none
+contains
+  subroutine run()
+    integer :: i
+    i = broken(1)
+  end subroutine run
+end module procerr

@@ -72,7 +72,9 @@
    ["macro.cljf" "(too-deep! path t depth)\n            (recur (inc j)" "(recur (inc j)" "expression recursion is not limited" :macro]
    ["fortran.cljf" "(str \"      r = \" (ex ctx (:a e)))" "(str \"      r = \" (ex ctx (:b e)))" "if? takes its else value when the test holds" :macro]
    ["fortran.cljf" "(when (= 1 (:rank t)) (str \"(\" (or (:lo t) 1) \":)\"))" "nil" "an array an if? reads is passed as a scalar" :macro]
-   ["typer.cljf" "(when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))" "(when false" "if? values of different types are accepted" :macro]])
+   ["typer.cljf" "(when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))" "(when false" "if? values of different types are accepted" :macro]
+   ["macro.cljf" ":block (mapv st-text (:block (get b \"body\")))" ":block []" "a procedural macro gets no block" :macro]
+   ["macro.cljf" "(mapv (fn [s] (with-meta (at s)" "(mapv (fn [s] (with-meta s" "a procedural expansion keeps the generated text's positions" :macro]])
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 

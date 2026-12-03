@@ -107,7 +107,7 @@ end macro
           (call? ts) {:call (:v a) :sub (mapv #(item path %) (split-args (subvec ts 2 (dec (count ts)))))}
           :else (fail-at path (or a {:line 0 :col 0}) "a macro parameter is name, name... or name(parameters)"))))
 
-(declare match-list)
+(declare match-list st-text)
 (defn- match-item [it arg]
   (cond (:bind it) {(:bind it) arg}
         (:call it) (when (call? arg)
@@ -130,6 +130,13 @@ end macro
   [sts path]
   (loop [sts (seq sts) tbl {} out []]
     (if-let [st (first sts)]
+      (if (and (name? (first st) "macro") (name? (second st) "proc"))
+        ;; macro proc expr|stmt|block NAME = `ns/fn`: the function builds the expansion, as text
+        (let [kind (:v (get st 2)) nm (:v (get st 3)) f (get st 5)]
+          (when-not (and (contains? #{"expr" "stmt" "block"} kind) (nameish? (get st 3)) (op? (get st 4) "=") (= :cname (:t f)) (= 6 (count st)) (str/includes? (:v f) "/"))
+            (fail-at path (first st) "a procedural macro is: macro proc expr|stmt|block name = `namespace/function`"))
+          (recur (rest sts) (update tbl [(if (= kind "expr") :expr :stmt) nm] (fnil conj [])
+                                    {:items [{:rest "args"}] :block (when (= kind "block") "body") :proc (:v f)}) out))
       (if (and (name? (first st) "macro") (or (name? (second st) "stmt") (name? (second st) "expr")) (get st 2) (op? (get st 3) "("))
         (let [kind (keyword (:v (second st))) nm (:v (get st 2))
               pat (subvec st 3)
@@ -140,7 +147,7 @@ end macro
               _ (when (empty? more) (fail-at path (first st) (str "macro " nm " has no end macro")))
               _ (when (and (= :expr kind) (not= 1 (count body))) (fail-at path (first st) "an expression macro's body is one line"))]
           (recur (rest more) (update tbl [kind nm] (fnil conj []) {:items (if blk (pop items) items) :block blk :body (vec body)}) out))
-        (recur (rest sts) tbl (conj out st)))
+        (recur (rest sts) tbl (conj out st))))
       [tbl out])))
 
 ;; ---- instantiation
@@ -171,6 +178,18 @@ end macro
   (or (some (fn [r] (when-let [b (match-list (:items r) args)] [r b])) rules)
       (fail-at path t (str "no rule of the macro " nm " matches these arguments"))))
 
+;; ---- procedural rules: the function gets {:args [text] :block [text] :name :line :col}, answers Lemmis text
+(defn- call-proc [r b t nm path]
+  (let [[ns-s fn-s] (str/split (:proc r) #"/")
+        _ (require (symbol ns-s))
+        f (ns-resolve (find-ns (symbol ns-s)) (symbol fn-s))
+        _ (when-not f (fail-at path t (str "the macro " nm ": no function " (:proc r))))
+        out (f {:args (mapv st-text (:args (get b "args"))) :block (mapv st-text (:block (get b "body")))
+                :name nm :line (:line t) :col (:col t)})
+        _ (when-not (string? out) (fail-at path t (str "the macro " nm " must answer Lemmis text")))
+        at (fn [ts] (mapv #(assoc % :line (:line t) :col (:col t)) ts))]
+    (mapv (fn [s] (with-meta (at s) {:macro nm :line (:line t) :col (:col t)})) (lex/statements out path))))
+
 ;; ---- expansion
 (defn- too-deep! [path t depth]
   (when (> depth max-depth) (fail-at path t (str "macro expansion is nested deeper than " max-depth))))
@@ -186,7 +205,11 @@ end macro
           (let [j (or (close-of ts (inc i)) (fail-at path t (str "the call of " (:v t) " is not closed")))
                 [r b] (try-rules rules (split-args (subvec ts (+ i 2) j)) path t (:v t))]
             (too-deep! path t depth)
-            (recur (inc j) (into out (let [e (sub-line (first (:body r)) b t)] (if (:once tbl) e (expand-expr tbl e path (inc depth)))))))
+            (recur (inc j) (into out (let [e (if (:proc r)
+                                                             (let [ss (call-proc r b t (:v t) path)]
+                                                               (when-not (= 1 (count ss)) (fail-at path t (str "the expression macro " (:v t) " must answer one expression")))
+                                                               (vec (first ss)))
+                                                             (sub-line (first (:body r)) b t))] (if (:once tbl) e (expand-expr tbl e path (inc depth)))))))
           (recur (inc i) (conj out t)))))))
 
 (defn- take-block [sts nm path t]
@@ -208,7 +231,7 @@ end macro
                 [r b] (try-rules rules (split-args (subvec st 2 (dec (count st)))) path t nm)
                 b (if (:block r) (assoc b (:block r) {:block (vec blk)}) b)]
             (too-deep! path t depth)
-            (recur after (into out (let [s (sub-stmts (:body r) b t nm)] (if (:once tbl) s (expand-stmts tbl s path (inc depth)))))))
+            (recur after (into out (let [s (if (:proc r) (call-proc r b t nm path) (sub-stmts (:body r) b t nm))] (if (:once tbl) s (expand-stmts tbl s path (inc depth)))))))
           (let [e (expand-expr tbl st path 0)]
             (recur (rest sts) (conj out (if (= e st) st (with-meta e (or (meta st) {:macro "expr" :line (:line (first st)) :col (:col (first st))}))))))))
       out)))

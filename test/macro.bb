@@ -10,7 +10,7 @@
 (def root (str (fs/parent here)))
 (def clotran (or (System/getenv "CLOTRAN") "/Users/james/clotran/clotran/clotran"))
 (defn ct [& args] (apply str ((juxt :out :err) (apply p/shell {:out :string :err :string :continue true :dir here
-                                       :extra-env {"CLOTRAN_PATH" (or (System/getenv "LEMMIS_SRC") (str root "/src"))}} clotran args))))
+                                       :extra-env {"CLOTRAN_PATH" (str (or (System/getenv "LEMMIS_SRC") (str root "/src")) ":" here "/macro")}} clotran args))))
 (defn body [out] (rest (str/split-lines out)))
 (def fails (atom []))
 (doseq [f (sort (map str (fs/glob (str here "/macro") "*.lms")))
@@ -30,6 +30,8 @@
   (when-not (and (str/includes? out "deep.lms:9:") (str/includes? out "deeper than")) (swap! fails conj (str "deep: " out))))
 (let [out (ct "-m" "lemmis.fortran" "--report" "macro/bad/condtypes.lms")]
   (when-not (str/includes? out "condtypes.lms:6:") (swap! fails conj (str "condtypes: " out))))
+(let [out (ct "run-lms.clj" "macro/bad/procerr.lms")]
+  (when-not (str/includes? out "procerr.lms:7:") (swap! fails conj (str "procerr: " out))))
 (doseq [m @fails] (println "FAIL" m))
 (println (if (empty? @fails) "macro: ok" (str "macro: " (count @fails) " failed")))
 (System/exit (if (empty? @fails) 0 1))

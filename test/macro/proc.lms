@@ -1,0 +1,15 @@
+macro proc block unroll = `mprocs/unroll`
+macro proc expr pow = `mprocs/pow`
+module proc
+  implicit none
+contains
+  subroutine run()
+    integer :: i, n, x
+    n = 0
+    x = 3
+    unroll (i, 3)
+      n = n + i * 10
+    end unroll
+    print *, n, pow(x + 1, 3)
+  end subroutine run
+end module proc

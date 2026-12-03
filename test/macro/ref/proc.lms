@@ -1,0 +1,16 @@
+module proc
+  implicit none
+contains
+  subroutine run()
+    integer :: i, n, x
+    n = 0
+    x = 3
+    i = 1
+    n = n + i * 10
+    i = 2
+    n = n + i * 10
+    i = 3
+    n = n + i * 10
+    print *, n, ((x + 1) * (x + 1) * (x + 1))
+  end subroutine run
+end module proc
