@@ -48,6 +48,12 @@ end macro
 macro expr cond(c, a, rest...)
   if?(c, a, cond(rest...))
 end macro
+macro expr case(x, v, r, d)
+  if?((x) == (v), r, d)
+end macro
+macro expr case(x, v, r, rest...)
+  if?((x) == (v), r, case(x, rest...))
+end macro
 macro expr ->(x, f(args...), rest...)
   ->(f(x, args...), rest...)
 end macro
