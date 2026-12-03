@@ -1,0 +1,15 @@
+! error: 13:5: cannot assign type(pt) to real(4)
+module d_notype
+  implicit none
+  type :: pt
+    real :: x
+    integer :: id
+  end type pt
+contains
+  subroutine run()
+    type(pt) :: a
+    real :: r
+    a = pt(1.0, 2)
+    a%x = a
+  end subroutine run
+end module d_notype

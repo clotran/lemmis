@@ -1,0 +1,15 @@
+! error: 13:9: type pt has no component z
+module d_nocomp
+  implicit none
+  type :: pt
+    real :: x
+    integer :: id
+  end type pt
+contains
+  subroutine run()
+    type(pt) :: a
+    real :: r
+    a = pt(1.0, 2)
+    r = a%z
+  end subroutine run
+end module d_nocomp

@@ -74,7 +74,12 @@
    ["fortran.cljf" "(when (= 1 (:rank t)) (str \"(\" (or (:lo t) 1) \":)\"))" "nil" "an array an if? reads is passed as a scalar" :macro]
    ["typer.cljf" "(when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))" "(when false" "if? values of different types are accepted" :macro]
    ["macro.cljf" ":block (mapv st-text (:block (get b \"body\")))" ":block []" "a procedural macro gets no block" :macro]
-   ["macro.cljf" "(mapv (fn [s] (with-meta (at s)" "(mapv (fn [s] (with-meta s" "a procedural expansion keeps the generated text's positions" :macro]])
+   ["macro.cljf" "(mapv (fn [s] (with-meta (at s)" "(mapv (fn [s] (with-meta s" "a procedural expansion keeps the generated text's positions" :macro]
+   ;; derived types
+   ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
+   ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
+   ["emitx.cljf" "[(keyword cn) (comp-conv c (ex env a))]" "[(keyword cn) (ex env a)]" "a constructor does not convert its values to the components' kinds" :two-path-derived]
+   ["typer.cljf" "(= (:tn target) (:tn t))" "true" "a derived value is assigned to another type" :typer]])
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 
@@ -83,6 +88,7 @@
 (defn run-check [check src]
   (case check
     :two-path (apply p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") corpus)
+    :two-path-derived (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") (str here "/derived"))
     :macro (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/macro.bb"))
     :typer (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/typer.bb"))
     :to-clotran (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/to_clotran.bb") "--fuzz" "1" "6" (str here "/to-clotran/cl_calls"))))

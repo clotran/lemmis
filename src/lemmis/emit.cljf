@@ -61,6 +61,7 @@
   ([v form] (conv-form v form nil))
   ([v form cur]
    (case (:k v)
+     :derived form
      :char (if (= :star (:len v))
              (if cur (list 'lemmis.rt/conv-char (list 'clojure.core/count cur) form) form)
              (list 'lemmis.rt/conv-char (:len v) form))
@@ -154,7 +155,12 @@
       (case (:s s)
         :continue (tr env more cx)
         :assign (let [l (:lhs s) n (:name l)]
-                  (if (:idx l)
+                  (cond
+                    (:comp l)
+                    (let [v (target env l n) c (when (= :derived (:k v)) (x/comp-type env (:tn v) (:comp l)))]
+                      (when-not c (fail env l (str n " has no component " (:comp l))))
+                      (m env s (list 'clojure.core/let [(symbol n) (list 'clojure.core/assoc (symbol n) (keyword (:comp l)) (x/comp-conv c (ex env (:e s))))] (tr env more cx))))
+                    (:idx l)
                     (let [v (get-in env [:vars n])]
                       (when-not v (fail env l (str n " is not declared (implicit none)")))
                       (when-not (= 1 (:rank v)) (fail env l (str n " is not an array")))
@@ -162,6 +168,7 @@
                       (m env s (list 'do (list 'clojure.core/aset (symbol n) (list 'lemmis.rt/idx (symbol n) (ex env (:idx l)) (:lo v))
                                                (conv-form v (ex env (:e s)) (list 'clojure.core/aget (symbol n) (list 'lemmis.rt/idx (symbol n) (ex env (:idx l)) (:lo v)))))
                                      (tr env more cx))))
+                    :else
                     (let [v (target env l n)]
                       (when (= 1 (:rank v)) (fail env l "whole-array assignment is refused in version 0"))
                       (m env s (list 'clojure.core/let [(symbol n) (conv-form v (ex env (:e s)) (symbol n))] (tr env more cx))))))
@@ -231,6 +238,7 @@
                                                                 (list 'lemmis.rt/conv-in (:k v) (symbol n) (str who))))
                              dims (list 'lemmis.rt/new-array (if (= :char (:k v)) [:char (:len v)] (:k v))
                                         (list 'clojure.core/inc (list 'clojure.core/- (list 'clojure.core/long (ex env hi)) lo-n)))
+                             (= :derived (:k v)) (x/derived-zero env (:tn v))
                              (= :char (:k v)) (list 'lemmis.rt/blank (:len v))
                              :else (list 'lemmis.rt/zero (:k v)))]
               [env (cond-> (if init (conj bs (symbol n) init) bs)

@@ -1,0 +1,17 @@
+! error: 15:5: cannot assign type(pa) to type(pb)
+module d_twotypes
+  implicit none
+  type :: pa
+    real :: x
+  end type pa
+  type :: pb
+    real :: x
+  end type pb
+contains
+  subroutine run()
+    type(pa) :: a
+    type(pb) :: b
+    a = pa(1.0)
+    b = a
+  end subroutine run
+end module d_twotypes

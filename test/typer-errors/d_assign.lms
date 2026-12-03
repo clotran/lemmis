@@ -1,0 +1,15 @@
+! error: 13:5: cannot assign real(4) to type(pt)
+module d_assign
+  implicit none
+  type :: pt
+    real :: x
+    integer :: id
+  end type pt
+contains
+  subroutine run()
+    type(pt) :: a
+    real :: r
+    a = pt(1.0, 2)
+    a = 1.0
+  end subroutine run
+end module d_assign

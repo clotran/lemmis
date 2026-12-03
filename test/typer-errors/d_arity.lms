@@ -1,0 +1,15 @@
+! error: 13:9: pt is a type with 2 components
+module d_arity
+  implicit none
+  type :: pt
+    real :: x
+    integer :: id
+  end type pt
+contains
+  subroutine run()
+    type(pt) :: a
+    real :: r
+    a = pt(1.0, 2)
+    a = pt(1.0)
+  end subroutine run
+end module d_arity

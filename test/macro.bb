@@ -21,7 +21,7 @@
         a (at (ct "-m" "lemmis.fortran" "--report" rel))
         b (at (ct "-m" "lemmis.fortran" "--report" (str "macro/ref/" (fs/file-name f))))]
     (when-not (= a b) (swap! fails conj (str rel ": findings at lines " (sort a) ", the built-in form's at " (sort b))))))
-(let [tp (p/shell {:out :string :err :string :continue true} "bb" (str here "/two_path.bb") (str here "/macro/two_path"))]
+(let [tp (p/shell {:out :string :err :string :continue true} "bb" (str here "/two_path.bb") (str here "/macro/two_path") (str here "/derived"))]
   (when-not (zero? (:exit tp)) (swap! fails conj (str "two_path on macro/two_path: " (:out tp)))))
 (let [bad (str root "/test/macro/bad/nomatch.lms")
       out (ct "run-lms.clj" "macro/bad/nomatch.lms")]
@@ -32,6 +32,8 @@
   (when-not (str/includes? out "condtypes.lms:6:") (swap! fails conj (str "condtypes: " out))))
 (let [out (ct "run-lms.clj" "macro/bad/procerr.lms")]
   (when-not (str/includes? out "procerr.lms:7:") (swap! fails conj (str "procerr: " out))))
+(let [out (ct "-m" "lemmis.fortran" "--report" "macro/bad/derivebad.lms")]
+  (when-not (and (str/includes? out "derivebad.lms:4:") (str/includes? out "no type nope")) (swap! fails conj (str "derivebad: " out))))
 (doseq [m @fails] (println "FAIL" m))
 (println (if (empty? @fails) "macro: ok" (str "macro: " (count @fails) " failed")))
 (System/exit (if (empty? @fails) 0 1))

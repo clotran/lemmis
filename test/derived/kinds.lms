@@ -1,0 +1,18 @@
+module kinds
+  implicit none
+  type :: rec
+    integer(8) :: big
+    real(8) :: d
+    real :: s
+  end type rec
+contains
+  subroutine run()
+    type(rec) :: r
+    r = rec(5, 2.5, 3)
+    print *, r%big, r%d, r%s
+    r%big = 9
+    r%d = 1.0
+    r%s = r%big
+    print *, r%big, r%d, r%s
+  end subroutine run
+end module kinds

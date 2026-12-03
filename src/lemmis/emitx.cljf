@@ -63,6 +63,7 @@
   [env ty]
   (let [kn (when-let [k (:kind ty)] (or (const-int env k) (fail env k "a kind must be a constant known when the file is read")))]
     (case (:base ty)
+      :derived (if (get-in env [:types (:name ty)]) {:k :derived :tn (:name ty)} (fail env ty (str "no type " (:name ty) " is defined in this module")))
       :integer (let [k (or kn 4)] (when-not (#{1 2 4 8} k) (fail env ty (str "integer(" k ") is not a kind here (1, 2, 4, 8)"))) {:k (keyword (str "int" k))})
       :real (let [k (or kn 4)] (when-not (#{4 8} k) (fail env ty (str "real(" k ") is not a kind here (4, 8)"))) {:k (keyword (str "real" k))})
       :complex (let [k (or kn 4)] (when-not (#{4 8} k) (fail env ty (str "complex(" k ") is not a kind here (4, 8)"))) {:k (keyword (str "complex" k))})
@@ -71,6 +72,13 @@
                    (when kn (fail env ty "character kinds are refused in version 0"))
                    {:k :char :len (cond (nil? l) 1 (= l :star) :star
                                         :else (or (const-int env l) (fail env l "a character length must be a constant or * in version 0")))}))))
+
+(defn comp-type "The type of component cn of derived type tn, or nil." [env tn cn]
+  (some (fn [[n t]] (when (= n cn) t)) (get-in env [:types tn :comps])))
+(defn comp-conv [c form] (if (= :char (:k c)) (list 'lemmis.rt/conv-char (:len c) form) (list 'lemmis.rt/conv (:k c) form)))
+(defn derived-zero [env tn]
+  (list* 'clojure.core/hash-map (mapcat (fn [[cn c]] [(keyword cn) (if (= :char (:k c)) (list 'lemmis.rt/blank (:len c)) (list 'lemmis.rt/zero (:k c)))])
+                                        (get-in env [:types tn :comps]))))
 
 (defn pool!
   "A constant, evaluated once: a private def in the module, named lms$cN."
@@ -191,6 +199,11 @@
 (defn ref-form [env e]
   (let [n (:v e) v (get-in env [:vars n]) g (get-in env [:globals n])]
     (cond
+      (and (get-in env [:types n]) (not v) (not g) (= :name (:fname e)))
+      (let [comps (get-in env [:types n :comps])]
+        (when (or (seq (:kwargs e)) (not= (count comps) (count (:args e))))
+          (fail env e (str n " is a type with " (count comps) " components: pass them all, in order, positionally")))
+        (m env e (list* 'clojure.core/hash-map (mapcat (fn [[cn c] a] [(keyword cn) (comp-conv c (ex env a))]) comps (:args e)))))
       (and (= "if?" n) (= :name (:fname e)) (not v) (not g) (= 3 (count (:args e))))
       (m env e (list* 'if (map #(ex env %) (:args e))))
       (= :cname (:fname e)) (do (when (seq (:kwargs e)) (fail env e "keyword arguments to a Clojure function are refused"))
@@ -241,6 +254,7 @@
     :bin (m env e (list (bin-ops (:o e)) (ex env (:a e)) (ex env (:b e))))
     :vec (vec (map #(ex env %) (:items e)))
     :map (m env e (list* 'clojure.core/hash-map (mapcat (fn [[k v]] [(ex env k) (ex env v)]) (:pairs e))))
+    :comp (m env e (list 'clojure.core/get (ex env (:a e)) (keyword (:name e))))
     :pipe (m env e (list* (if (= "->>" (:o e)) 'clojure.core/->> 'clojure.core/->) (whole env (:init e))
                           (map (fn [s]
                                  (let [n (:v s) v (get-in env [:vars n])]

@@ -192,7 +192,7 @@ the cases in test/refused show each one on valid Fortran.
    for `print` and the array intrinsics, a whole array name.
 8. **Rank above 1, `allocatable`, `pointer`, array constants, array-valued
    functions.**
-9. **Derived types** (`type`, `%`), **interface blocks**, `external`,
+9. **Derived types beyond scalars**: a module's `type` with scalar components, `type(t)` variables, dummies and results, `t(a, b)` (all components, positional) and `a%c` (read and assign, one level) are in; arrays, nested or allocatable components, `extends`, type-bound procedures, kind parameters, and a type used from another module are not. **Interface blocks**, `external`,
    `optional`, `value`, `bind(c)`.
 10. **A function that changes a scalar dummy** (intent(out)/(inout), or
     assigned): version 0 returns only the result, so the change could not

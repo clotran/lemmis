@@ -1,0 +1,8 @@
+! error: 6:5: no type nope is defined
+module d_untype
+  implicit none
+contains
+  subroutine run()
+    type(nope) :: a
+  end subroutine run
+end module d_untype

@@ -1,0 +1,5 @@
+module derivebad
+  implicit none
+contains
+  derive (nope, equal)
+end module derivebad

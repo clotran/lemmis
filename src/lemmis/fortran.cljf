@@ -54,6 +54,7 @@
     :name (or (:fname e) (fname (:v e)))
     :hole (:hole ctx)
     :ref (str (if (:intrinsic e) (:src e (:v e)) (fname (:v e))) "(" (args-text ctx (:args e) (:kwargs e)) ")")
+    :comp (str (ex ctx (:a e)) "%" (fname (:name e)))
     :paren (str "(" (ex ctx (:a e)) ")")
     :un (if (= "not" (:o e)) (str ".not. " (ex ctx (:a e))) (str (:o e) (ex ctx (:a e))))
     :bin (str (ex ctx (:a e)) " " (bin-text (:o e) (:o e)) " " (ex ctx (:b e)))
@@ -67,6 +68,7 @@
     :real (str "real" (when (:kind ty) (str "(" (ex ctx (:kind ty)) ")")))
     :complex (str "complex" (when (:kind ty) (str "(" (ex ctx (:kind ty)) ")")))
     :logical "logical"
+    :derived (str "type(" (fname (:name ty)) ")")
     :character (str "character(len=" (let [l (:len ty)] (cond (nil? l) "1" (= :star l) "*" :else (ex ctx l))) ")")))
 
 (defn- t-text
@@ -77,6 +79,7 @@
           (ty/rk? k) (str "real(" (ty/kind-num k) ")")
           (ty/ck? k) (str "complex(" (ty/kind-num k) ")")
           (= :logical k) "logical"
+          (= :derived k) (str "type(" (fname (:tn t)) ")")
           (= :char k) (if (integer? (:len t)) (str "character(len=" (:len t) ")") "character(len=:), allocatable"))))
 
 (defn- spec-text [ctx [lo hi]]
@@ -97,12 +100,13 @@
                              (:ents sp))))))
 
 (defn- spec-lines [ctx specs]
-  (keep (fn [sp]
-          (case (:spec sp)
-            :implicit-none nil
-            :access (str (name (:v sp)) (when (seq (:names sp)) (str " :: " (str/join ", " (map fname (:names sp))))))
-            :decl (decl-text ctx sp)))
-        specs))
+  (mapcat (fn [sp]
+            (case (:spec sp)
+              :implicit-none nil
+              :access [(str (name (:v sp)) (when (seq (:names sp)) (str " :: " (str/join ", " (map fname (:names sp))))))]
+              :typedef (concat [(str "type :: " (fname (:name sp)))] (map #(str "  " (decl-text ctx %)) (:comps sp)) [(str "end type " (fname (:name sp)))])
+              :decl [(decl-text ctx sp)]))
+          specs))
 
 (defn- use-line
   "A use statement: iso_fortran_env, or a Lemmis module the typer found (:lms); a use of
@@ -147,7 +151,7 @@
     (case (:s s)
       :continue [(str I "continue")]
       :exit [(str I "exit")] :cycle [(str I "cycle")] :return [(str I "return")]
-      :assign (let [l (:lhs s)] [(str I (fname (:name l)) (when (:idx l) (str "(" (ex ctx (:idx l)) ")")) " = " (ex ctx (:e s)))])
+      :assign (let [l (:lhs s)] [(str I (fname (:name l)) (when (:comp l) (str "%" (fname (:comp l)))) (when (:idx l) (str "(" (ex ctx (:idx l)) ")")) " = " (ex ctx (:e s)))])
       :val [(str I (:fname s) " = " (ex ctx (:e s)))]
       :print (print-lines ctx s d)
       :call [(str I "call " (fname (:v (:callee s))) (when (or (seq (:args s)) (seq (:kwargs s)) true) (str "(" (args-text ctx (:args s) (:kwargs s)) ")")))]

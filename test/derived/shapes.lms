@@ -1,0 +1,28 @@
+module shapes
+  implicit none
+  type :: point
+    real :: x, y
+    integer :: id
+  end type point
+contains
+  function lensq(p) result(r)
+    type(point), intent(in) :: p
+    real :: r
+    r = p%x * p%x + p%y * p%y
+  end function lensq
+  function mk(a, b) result(q)
+    real, intent(in) :: a, b
+    type(point) :: q
+    q = point(a, b, 7)
+  end function mk
+  subroutine run()
+    type(point) :: a, b
+    a = point(3.0, 4.0, 1)
+    b = a
+    b%x = 1.0
+    b%id = b%id + 1
+    print *, lensq(a), lensq(b), a%x, b%x, b%id
+    a = mk(5.0, 12.0)
+    print *, lensq(a), a%id
+  end subroutine run
+end module shapes

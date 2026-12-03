@@ -1,0 +1,29 @@
+(ns lemmis.derive
+  "derive(type, equal, show): the procedures Fortran does not give a derived type (a procedural macro,
+  PLAN.md 'Also from Rust'). Placed among a module's procedures (after contains), it writes
+  TYPE_equal(a, b), a pure logical function over every component, and TYPE_show(p), a subroutine that
+  prints them. It reads the type's components from the file's own text (a type of this module, scalar
+  components, as version 0 has them)."
+  (:require [clojure.string :as str]))
+
+(defn- comps [src tn]
+  (let [lines (vec (str/split-lines src))
+        start (first (keep-indexed (fn [i l] (when (re-find (re-pattern (str "(?i)^\\s*type\\s*(::)?\\s*" tn "\\s*(!.*)?$")) l) i)) lines))]
+    (when start
+      (vec (mapcat (fn [l] (when-let [[_ names] (re-find #"::\s*([^!]*)" l)] (map str/trim (str/split names #","))))
+                   (take-while #(not (re-find #"(?i)^\s*end\s*type" %)) (drop (inc start) lines)))))))
+
+(defn derive [{:keys [args source]}]
+  (let [[tn & what] args cs (comps source tn)]
+    (cond
+      (empty? args) {:error "derive(type, equal, show): name the type"}
+      (nil? cs) {:error (str "derive: no type " tn " is defined in this file")}
+      (empty? what) {:error "derive: name what to derive (equal, show)"}
+      :else
+      (str/join "\n"
+                (for [w what]
+                  (case w
+                    "equal" (str "pure function " tn "_equal(a, b) result(r)\n  type(" tn "), intent(in) :: a, b\n  logical :: r\n  r = "
+                                 (str/join " .and. " (map #(str "a%" % " == b%" %) cs)) "\nend function " tn "_equal")
+                    "show" (str "subroutine " tn "_show(p)\n  type(" tn "), intent(in) :: p\n  print *, " (str/join ", " (map #(str "p%" %) cs)) "\nend subroutine " tn "_show")
+                    (throw (ex-info (str "derive: unknown " w " (equal, show)") {}))))))))

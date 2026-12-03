@@ -49,7 +49,15 @@
                                          (keep (fn [[l r]] (when-let [k (x/iso-kinds r)] [l k])) (:only u))
                                          x/iso-kinds))
                                iso))
-        env {:path path :kinds kinds :globals {} :refers (set (mapcat #(map first (concat (:only %) (:renames %))) uses))
+        types (reduce (fn [ts sp] (if (= :typedef (:spec sp))
+                                    (do (when (get ts (:name sp)) (lex/fail path (:line sp) (:col sp) (str "type " (:name sp) " is defined twice")))
+                                        (assoc ts (:name sp) {:comps (vec (mapcat (fn [d] (let [t (x/type-kind {:path path :kinds kinds :types ts} (:type d))]
+                                                                                           (when (= :derived (:k t)) (lex/fail path (:line d) (:col d) "a component of a derived type is refused in version 0"))
+                                                                                           (map (fn [en] [(:name en) t]) (:ents d))))
+                                                                                  (:comps sp)))}))
+                                    ts))
+                      {} (:specs unit))
+        env {:path path :types types :kinds kinds :globals {} :refers (set (mapcat #(map first (concat (:only %) (:renames %))) uses))
              :vars {} :host #{} :pool (atom {:order [] :syms {}}) :gen (atom 0)}]
     (when-let [n (some (fn [u] (when (:only u) (some (fn [[_ r]] (when (and (= "iso_fortran_env" (:name u)) (not (x/iso-kinds r))) r)) (:only u)))) uses)]
       (x/fail env unit (str "iso_fortran_env's " n " is refused in version 0 (its kind constants are in)")))
@@ -64,6 +72,7 @@
    (fn [[env defs acc] sp]
      (case (:spec sp)
        :implicit-none [env defs acc]
+       :typedef [env defs acc]
        :access (if (empty? (:names sp)) [env defs (assoc acc :default (:v sp))]
                    [env defs (reduce #(assoc-in %1 [:names %2] (:v sp)) acc (:names sp))])
        :decl (if program?

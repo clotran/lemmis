@@ -63,10 +63,16 @@
   [c]
   (let [t (next-t! c)
         base (at t {:op (if (= :cname (:t t)) :cname :name) :v (:v t)})]
-    (when (op? (peek-t c) "%") (err c "derived types (%) are refused in version 0"))
-    (if (op? (peek-t c) "(")
-      (do (next-t! c) (let [[a k] (arglist c)] (assoc base :op :ref :fname (:op base) :args a :kwargs k)))
-      base)))
+    (loop [node (if (op? (peek-t c) "(")
+                  (do (next-t! c) (let [[a k] (arglist c)] (assoc base :op :ref :fname (:op base) :args a :kwargs k)))
+                  base)]
+      ;; a%b: a component (derived types, one level, scalar components)
+      (if (op? (peek-t c) "%")
+        (do (next-t! c)
+            (let [n (expect-name! c)]
+              (when (op? (peek-t c) "(") (err c "array components and calls through a component are refused in version 0"))
+              (recur (at t {:op :comp :a node :name (:v n)}))))
+        node))))
 
 (defn- primary [c]
   (let [t (peek-t c)]

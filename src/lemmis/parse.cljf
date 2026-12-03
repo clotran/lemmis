@@ -32,6 +32,7 @@
 (defn- assignment? [ts]
   (and (name? (first ts))
        (or (op? (get ts 1) "=") (op? (get ts 1) "=>")
+           (and (op? (get ts 1) "%") (name? (get ts 2)) (op? (get ts 3) "="))
            (and (op? (get ts 1) "(")
                 (loop [i 2 d 1]
                   (let [t (get ts i)]
@@ -46,11 +47,14 @@
 
 ;; R704 intrinsic-type-spec, R706 kind-selector, R721 char-selector
 (defn- type-start? [c]
-  (or (some #(kw? c %) ["integer" "real" "complex" "logical" "character"]) (kw? c "double" "precision")))
+  (or (and (kw? c "type") (op? (peek-t c 1) "("))
+      (some #(kw? c %) ["integer" "real" "complex" "logical" "character"]) (kw? c "double" "precision")))
 
 (defn- type-spec [c]
   (let [t (peek-t c)]
     (cond
+      (and (kw? c "type") (op? (peek-t c 1) "("))
+      (do (next-t! c) (next-t! c) (let [n (expect-name! c)] (expect! c ")") (at t {:base :derived :name (:v n)})))
       (kw? c "double" "precision") (do (next-t! c) (next-t! c) (at t {:base :real :kind (at t {:op :int :v "8"})}))
       :else
       (let [base (keyword (:v (next-t! c)))]
@@ -145,11 +149,17 @@
 
 (defn- lhs [c]
   (let [n (expect-name! c)]
-    (if (op? (peek-t c) "(")
+    (cond
+      (op? (peek-t c) "%")
+      (do (next-t! c) (let [k (expect-name! c)]
+                        (when (op? (peek-t c) "%") (err c "nested components (a%b%c) are refused in version 0"))
+                        (when (op? (peek-t c) "(") (err c "array components are refused in version 0"))
+                        (at n {:name (:v n) :comp (:v k)})))
+      (op? (peek-t c) "(")
       (do (next-t! c) (let [i (x/expr c)] (when (op? (peek-t c) ",") (err c "arrays of rank above 1 are refused in version 0"))
                         (when (op? (peek-t c) ":") (err c "array sections are refused in version 0"))
                         (expect! c ")") (at n {:name (:v n) :idx i})))
-      (at n {:name (:v n)}))))
+      :else (at n {:name (:v n)}))))
 
 (defn- action
   "R515 action-stmt from the cursor (a statement on its own or after if (...))."
@@ -291,6 +301,30 @@
       (type-start? c) (decl c)
       :else (err c (str "the " (:v t) " statement is refused in version 0")))))
 
+(defn- typedef
+  "type [::] name, its component declarations, end type [name] (R726)."
+  [c sts path]
+  (let [t (next-t! c)
+        _ (when (op? (peek-t c) ",") (err c "type attributes are refused in version 0"))
+        _ (when (op? (peek-t c) "::") (next-t! c))
+        n (expect-name! c)]
+    (done! c)
+    (loop [comps []]
+      (let [st (first @sts)]
+        (when-not st (lex/fail path (:line t) (:col t) "the file ends inside a type definition"))
+        (swap! sts rest)
+        (let [cc (stmt-cursor st path)]
+          (cond
+            (kw? cc "end" "type") (do (next-t! cc) (next-t! cc)
+                                      (when-not (at-end? cc)
+                                        (let [e (expect-name! cc)] (when-not (= (:v e) (:v n)) (err cc e (str "end type " (:v e) " does not match " (:v n))))))
+                                      (done! cc)
+                                      (at t {:spec :typedef :name (:v n) :comps comps}))
+            (type-start? cc) (let [d (decl cc)]
+                               (when (or (:dims d) (some :dims (:ents d)) (seq (:attrs d))) (err cc "components are scalars with no attributes in version 0"))
+                               (recur (conj comps d)))
+            :else (err cc "only component declarations may appear in a type definition")))))))
+
 (defn- specs
   "The specification part: [uses specs]."
   [sts path]
@@ -299,7 +333,8 @@
           c (when st (stmt-cursor st path))]
       (if (and c (spec? c) (not (assignment? (:ts c))) (not (proc-start? c)))
         (do (swap! sts rest)
-            (let [s (spec-stmt c)] (if (= :use (:spec s)) (recur (conj uses s) ss) (recur uses (conj ss s)))))
+            (let [s (if (and (kw? c "type") (not (op? (peek-t c 1) "("))) (typedef c sts path) (spec-stmt c))]
+              (if (= :use (:spec s)) (recur (conj uses s) ss) (recur uses (conj ss s)))))
         [uses ss]))))
 
 (defn proc-start?

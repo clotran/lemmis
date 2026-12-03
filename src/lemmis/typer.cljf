@@ -53,6 +53,7 @@
                 (ck? k) (str "complex(" (subs (name k) 7) ")")
                 (= k :logical) "logical"
                 (= k :char) (str "character(len=" (case (:len t) :star "*" nil ":" (:len t)) ")")
+                (= k :derived) (str "type(" (:tn t) ")")
                 :else "a Clojure value")]
     (if (= 1 (:rank t)) (str "a rank-1 " s " array") s)))
 
@@ -93,7 +94,7 @@
   {:k :clj})
 
 ;; ---- expressions
-(declare tx)
+(declare tx assign-ok!)
 
 (defn- b004-help
   "The help for a name from another namespace: where the module is a Lemmis one with tier-B
@@ -273,7 +274,7 @@
               (fail env a (str "the dummy " dn " of " (:v e) " is " (tname d) "; this actual is " (tname t)))))
         :else
         (do (scalar! env a t (str "the actual for " dn))
-            (when-not (= (:k t) (:k d))
+            (when-not (and (= (:k t) (:k d)) (= (:tn t) (:tn d)))
               (fail env a (str "the dummy " dn " of " (:v e) " is " (tname d) "; this actual is " (tname t)
                                (cond (ik? (:k d)) (str ": write int(..., " (kind-num (:k d)) ")")
                                      (rk? (:k d)) (str ": write real(..., " (kind-num (:k d)) ")")
@@ -365,6 +366,12 @@
 (defn- ref-type [env e]
   (let [n (:v e) v (get-in env [:vars n]) g (get-in env [:globals n])]
     (cond
+      (and (get-in env [:types n]) (not v) (not g) (= :name (:fname e)))
+      (let [comps (get-in env [:types n :comps]) args (mapv #(tx env %) (:args e))]
+        (doseq [[[cn c] a ae] (map vector comps args (:args e))]
+          (scalar! env ae (:t a) (str "the value of component " cn))
+          (assign-ok! env ae c (:t a)))
+        (assoc e :args args :t {:k :derived :tn n :rank 0}))
       (and (= "if?" n) (= :name (:fname e)) (not v) (not g)) (iff-type env e)
       (= :cname (:fname e))
       (let [args (mapv #(tx env %) (:args e))]
@@ -406,7 +413,7 @@
 
 (defn- name-type [env e]
   (let [n (:v e) v (get-in env [:vars n]) g (get-in env [:globals n])]
-    (cond v (assoc e :fname (:fname v) :t (if (:val? v) (if (:t v) (:t v) {:k :clj}) (select-keys v [:k :rank :len])))
+    (cond v (assoc e :fname (:fname v) :t (if (:val? v) (if (:t v) (:t v) {:k :clj}) (select-keys v [:k :rank :len :tn])))
           (= :param (:what g)) (assoc e :t (:t g))
           g (assoc e :t (find! env e "B007" (str "uses the procedure " n " as a value") "call it by name"))
           (x/intrinsic? env n) (assoc e :t (find! env e "B007" (str "uses the intrinsic " n " as a value") "call it"))
@@ -495,6 +502,12 @@
            (assoc e :a a :b b :t (bin-type env e (:t a) (:t b))))
     :vec (do (doseq [i (:items e)] (tx env i)) (assoc e :t (find! env e "B010" "a vector literal #[...]" "a Fortran array: declare it and assign its elements")))
     :map (do (doseq [[k v] (:pairs e)] (tx env k) (tx env v)) (assoc e :t (find! env e "B010" "a map literal #{...}" "a derived type is not in version 0; keep this procedure in tier B")))
+    :comp (let [a (tx env (:a e)) t (:t a)]
+            (cond (clj? t) (assoc e :a a :t t)
+                  (not= :derived (:k t)) (fail env e (str "% needs a derived type; this is " (tname t)))
+                  :else (let [c (x/comp-type env (:tn t) (:name e))]
+                          (when-not c (fail env e (str "type " (:tn t) " has no component " (:name e))))
+                          (assoc e :a a :t (assoc c :rank 0)))))
     :pipe (pipe-type env e)
     (fail env e (str "not an expression of version 0: " (:op e)))))
 
@@ -543,7 +556,7 @@
         rn (result-name p)
         res (when rn (if (:type p) (assoc (x/type-kind env (:type p)) :rank 0) (get vars rn)))]
     {:dummies (mapv #(assoc (get vars %) :name %) (:args p))
-     :result (when res (select-keys res [:k :rank :len]))}))
+     :result (when res (select-keys res [:k :rank :len :tn]))}))
 
 ;; ---- statements. The val scope is lane 2's: the rest of the block it is in.
 (declare stmts calls-in)
@@ -564,7 +577,8 @@
     (when-not (or (clj? t)
                   (and (num-k? tk) (num-k? k))
                   (and (= tk :logical) (= k :logical))
-                  (and (= tk :char) (= k :char)))
+                  (and (= tk :char) (= k :char))
+                  (and (= tk :derived) (= k :derived) (= (:tn target) (:tn t))))
       (fail env node (str "cannot assign " (tname t) " to " (tname (assoc target :rank 0)))))))
 
 (defn- stmt [env s]
@@ -572,7 +586,12 @@
     :continue [s env]
     (:exit :cycle :return) [s env]
     :assign
-    (let [l (:lhs s) n (:name l) v (get-in env [:vars n])
+    (let [l (:lhs s) n (:name l) v0 (get-in env [:vars n])
+          v (if (:comp l)
+              (let [c (when (= :derived (:k v0)) (x/comp-type env (:tn v0) (:comp l)))]
+                (when-not c (fail env l (str n " has no component " (:comp l))))
+                (assoc c :rank 0))
+              v0)
           e (tx env (:e s))
           idx (when (:idx l) (tx env (:idx l)))]
       (when idx
@@ -591,6 +610,7 @@
     :print
     (let [items (mapv #(tx env %) (:items s))]
       (doseq [i items]
+        (when (= :derived (:k (:t i))) (fail env i "a derived type is not printed whole in version 0; print its components"))
         (when (some (:printers env) (calls-in i))
           (fail env i (str "this calls a function that prints (" (first (filter (:printers env) (calls-in i))) "): Fortran forbids I/O inside I/O (recursive input/output); assign it to a variable first"))))
       [(assoc s :items items) env])

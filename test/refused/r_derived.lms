@@ -1,8 +1,8 @@
-! refused: the type statement is refused
+! refused: components are scalars
 module r_derived
   implicit none
   type :: pt
-    real :: x
+    real :: x(3)
   end type pt
 contains
   subroutine run()

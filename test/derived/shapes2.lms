@@ -1,0 +1,18 @@
+module shapes2
+  implicit none
+  type :: pt
+    real :: x, y
+    integer :: id
+  end type pt
+contains
+  derive (pt, equal, show)
+  subroutine run()
+    type(pt) :: a, b
+    a = pt(1.0, 2.0, 3)
+    b = a
+    print *, pt_equal(a, b)
+    b%y = 5.0
+    print *, pt_equal(a, b)
+    call pt_show(b)
+  end subroutine run
+end module shapes2

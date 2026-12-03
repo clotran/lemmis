@@ -41,6 +41,7 @@ macro stmt doseq(x, coll, body...)
     body...
   end do
 end macro
+macro proc stmt derive = `lemmis.derive/derive`
 macro expr cond(c, a, b)
   if?(c, a, b)
 end macro
@@ -179,13 +180,14 @@ end macro
       (fail-at path t (str "no rule of the macro " nm " matches these arguments"))))
 
 ;; ---- procedural rules: the function gets {:args [text] :block [text] :name :line :col}, answers Lemmis text
-(defn- call-proc [r b t nm path]
+(defn- call-proc [tbl r b t nm path]
   (let [[ns-s fn-s] (str/split (:proc r) #"/")
         _ (require (symbol ns-s))
         f (ns-resolve (find-ns (symbol ns-s)) (symbol fn-s))
         _ (when-not f (fail-at path t (str "the macro " nm ": no function " (:proc r))))
         out (f {:args (mapv st-text (:args (get b "args"))) :block (mapv st-text (:block (get b "body")))
-                :name nm :line (:line t) :col (:col t)})
+                :name nm :line (:line t) :col (:col t) :source (:source tbl)})
+        _ (when (and (map? out) (:error out)) (fail-at path t (:error out)))
         _ (when-not (string? out) (fail-at path t (str "the macro " nm " must answer Lemmis text")))
         at (fn [ts] (mapv #(assoc % :line (:line t) :col (:col t)) ts))]
     (mapv (fn [s] (with-meta (at s) {:macro nm :line (:line t) :col (:col t)})) (lex/statements out path))))
@@ -206,7 +208,7 @@ end macro
                 [r b] (try-rules rules (split-args (subvec ts (+ i 2) j)) path t (:v t))]
             (too-deep! path t depth)
             (recur (inc j) (into out (let [e (if (:proc r)
-                                                             (let [ss (call-proc r b t (:v t) path)]
+                                                             (let [ss (call-proc tbl r b t (:v t) path)]
                                                                (when-not (= 1 (count ss)) (fail-at path t (str "the expression macro " (:v t) " must answer one expression")))
                                                                (vec (first ss)))
                                                              (sub-line (first (:body r)) b t))] (if (:once tbl) e (expand-expr tbl e path (inc depth)))))))
@@ -231,7 +233,7 @@ end macro
                 [r b] (try-rules rules (split-args (subvec st 2 (dec (count st)))) path t nm)
                 b (if (:block r) (assoc b (:block r) {:block (vec blk)}) b)]
             (too-deep! path t depth)
-            (recur after (into out (let [s (if (:proc r) (call-proc r b t nm path) (sub-stmts (:body r) b t nm))] (if (:once tbl) s (expand-stmts tbl s path (inc depth)))))))
+            (recur after (into out (let [s (if (:proc r) (call-proc tbl r b t nm path) (sub-stmts (:body r) b t nm))] (if (:once tbl) s (expand-stmts tbl s path (inc depth)))))))
           (let [e (expand-expr tbl st path 0)]
             (recur (rest sts) (conj out (if (= e st) st (with-meta e (or (meta st) {:macro "expr" :line (:line (first st)) :col (:col (first st))}))))))))
       out)))
@@ -242,7 +244,7 @@ end macro
   [text path & [once]]
   (let [[pre _] (defs (lex/statements prelude "prelude") "prelude")
         [user sts] (defs (lex/statements text path) path)]
-    (expand-stmts (cond-> (merge-with (fn [a b] (into b a)) pre user) once (assoc :once true)) sts path 0)))
+    (expand-stmts (cond-> (assoc (merge-with (fn [a b] (into b a)) pre user) :source text) once (assoc :once true)) sts path 0)))
 
 ;; ---- lemmis expand
 (defn- tok-text [t]
