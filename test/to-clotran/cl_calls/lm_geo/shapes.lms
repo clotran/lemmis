@@ -27,6 +27,17 @@ contains
     real(8), intent(in) :: x
     twice = 2.0d0 * x
   end function twice
+  ! one intent(out) scalar and intent(in) scalars: clotran sees a function of the inputs returning the out value
+  pure subroutine polar(x, y, rr, th)
+    real(8), intent(in) :: x, y, rr
+    real(8), intent(out) :: th
+    th = x * rr + y
+  end subroutine polar
+  subroutine divmod(a, b, q)
+    integer(8), intent(in) :: a, b
+    integer(8), intent(out) :: q
+    q = a / b
+  end subroutine divmod
   ! not called from clotran: a subroutine has no interface there, and stays out of the Fortran use
   subroutine fill(a, n)
     integer, intent(in) :: n

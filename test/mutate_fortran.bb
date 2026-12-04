@@ -79,6 +79,8 @@
    ["macro.cljf" "if?((x) == (v), r, case(x, rest...))" "if?((x) /= (v), r, case(x, rest...))" "case takes a clause when it does not match" :macro]
    ["fortran.cljf" "(filterv #(= :A (:tier (get (:procs r) (:name %)))) ps)" "ps" "--partial keeps the tier-B procedures" :partial]
    ["fortran.cljf" "(when (seq skipped) [" "(when false [" "--partial does not name what it skipped" :partial]
+   ["emit.cljf" "(count (take-while #(not= % o) dummies))" "0" "a subroutine seen as a function returns its first dummy, not the out one" :to-clotran]
+   ["fortran.cljf" "(if (= (:name %) (:name out)) \"r\" (fname (:name %)))" "(fname (:name %))" "the subroutine wrapper does not pass its result as the out argument" :to-clotran]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]

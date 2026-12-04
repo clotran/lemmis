@@ -275,9 +275,22 @@
         result (if fn? (symbol res) (list 'lemmis.rt/sub-result (vec (map symbol dummies))))
         ;; a function's dummies are its inputs: a scalar one assigned is refused above; leave them unrebound
         cx {:fall (constantly result) :ret (constantly result)}
-        body (tr env (:body p) cx)]
-    (m env p (list (if private? 'defn- 'defn) (symbol nm) (vec (map symbol dummies))
-                   (if (seq bs) (list 'clojure.core/let bs body) body)))))
+        body (tr env (:body p) cx)
+        full (list (vec (map symbol dummies)) (if (seq bs) (list 'clojure.core/let bs body) body))
+        ;; a subroutine of intent(in) scalars and one intent(out) scalar is also a function of its inputs that
+        ;; returns the out value (how a clotran caller sees it, the same as the compiled wrapper in lemmis.fortran)
+        vs (map #(get-in env [:vars %]) dummies)
+        outs (filter #(= :out (:intent (get-in env [:vars %]))) dummies)
+        fsub? (and (not fn?) (seq dummies) (> (count dummies) 1) (= 1 (count outs))
+                   (every? #(and (zero? (:rank %)) (#{:in :out} (:intent %)) (not= :char (:k %)) (not (:val? %))) vs)
+                   (= (count dummies) (inc (count (filter #(= :in (:intent %)) vs)))))
+        fn-arity (when fsub?
+                   (let [o (first outs) ins (vec (remove #{o} dummies))]
+                     (list (vec (map symbol ins))
+                           (list 'clojure.core/nth
+                                 (apply list (symbol nm) (map #(if (= % o) (list 'lemmis.rt/zero (get-in env [:vars o :k])) (symbol %)) dummies))
+                                 (count (take-while #(not= % o) dummies))))))]
+    (m env p (apply list (if private? 'defn- 'defn) (symbol nm) full (when fn-arity [fn-arity])))))
 
 (defn main-form
   "A main program's executable part (R1401) to -main."

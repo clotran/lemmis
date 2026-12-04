@@ -531,3 +531,11 @@ file is a clotran namespace, so `(require 'my.solver)` from clotran loads
   (first root, then the extension order). Loading is the reader (theorem
   4's grammar, generated) followed by the desugaring (theorem 6), so a
   required Lemmis library means what its Fortran or Lemmis text says.
+
+### A subroutine seen from clotran (2026-12-04)
+
+A subroutine whose dummies are intent(in) scalars plus exactly one intent(out) scalar (no character) is also a function of
+its inputs that returns the out value: `(s/divmod a b)` in clotran. Interpreted: a second arity of the defn
+(emit.cljf proc-form); compiled: lemmis.fortran/interface writes module `m_fn` (m's functions re-exported, each such
+subroutine as a function of the same name calling it) and clotran uses that module. Other shapes stay unreachable.
+Test: test/to-clotran/cl_calls (polar, divmod), 2 mutation rules.

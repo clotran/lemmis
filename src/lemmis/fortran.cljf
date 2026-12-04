@@ -303,6 +303,40 @@
                             (map (fn [[_ p t f]] (if f (str "!@clotran\n" f) (to-fortran t p opts))) (:deps r))
                             [(to-fortran text path opts)])))))
 
+(defn- fsub-shape
+  "A subroutine whose dummies are intent(in) scalars and exactly one intent(out) scalar, all of a kind clotran
+  has: {:ts in-types :ret out-type :out index} (it is called as a function of its inputs, returning the out value)."
+  [p type-ts]
+  (when (= :subroutine (:kind p))
+    (let [ds (:dummies (:sig p))
+          scalar? #(zero? (or (:rank %) 0))
+          ins (filter #(= :in (:intent %)) ds)
+          outs (filter #(= :out (:intent %)) ds)]
+      (when (and (seq ds) (every? scalar? ds) (= 1 (count outs)) (= (count ds) (inc (count ins))) (seq ins))
+        (let [ts (mapv #(get type-ts [(:k %) 0]) ins) ret (get type-ts [(:k (first outs)) 0])]
+          (when (and ret (every? some? ts))
+            {:ts ts :ret ret :out (first outs) :dummies ds}))))))
+
+(defn- sub-wrapper-module
+  "module m_fn: m's functions, and each qualifying subroutine as a function (the same name) calling it."
+  [m fm unit subs procs]
+  (let [subnames (set (map (comp :name first) subs))
+        fns (remove subnames (keys procs))]
+    (str/join "\n"
+      (concat [(str "module " fm)
+               (str "  use " m ", only: " (str/join ", " (concat (map fname fns) (map #(str "lms_" (fname %) " => " (fname %)) subnames))))
+               "  implicit none" "contains"]
+              (mapcat (fn [[p {:keys [dummies out]}]]
+                        (let [n (fname (:name p))
+                              ins (remove #(= (:name %) (:name out)) dummies)
+                              decl #(str "    " (t-text {:k (:k %)}) (when (= :in (:intent %)) ", intent(in)") " :: " (fname (:name %)))]
+                          (concat [(str "  " (when (some #{"pure"} (:prefixes p)) "pure ") "function " n "(" (str/join ", " (map (comp fname :name) ins)) ") result(r)")]
+                                  (map decl ins)
+                                  [(str "    " (t-text {:k (:k out)}) " :: r")
+                                   (str "    call lms_" n "(" (str/join ", " (map #(if (= (:name %) (:name out)) "r" (fname (:name %))) dummies)) ")")
+                                   (str "  end function " n)]))) subs)
+              [(str "end module " fm) ""]))))
+
 (defn interface
   "What a clotran function may call of the Lemmis module in file path as pure Fortran (the other way of
   require on the compiled path: clotran.purefort calls a Lemmis module). Its functions whose dummies are all
@@ -327,8 +361,17 @@
                                           (get ty/type-ts [(:k res) 0]))]
                               :when (and (= :public (get-in acc [:names n] (:default acc))) ret (seq ts) (every? some? ts))]
                           [n [{:ts ts :ret ret :name n :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers n))}]]))]
-        (when (seq procs)
-          {:module (fname (:name unit)) :procs procs :text (to-fortran-all text path {})})))))
+        (let [subs (for [p (:procs unit)
+                         :let [d (fsub-shape p ty/type-ts)]
+                         :when (and d (= :public (get-in acc [:names (:name p)] (:default acc))))]
+                     [p d])
+              m (fname (:name unit))
+              fm (str m "_fn")
+              procs (into procs (for [[p {:keys [ts ret]}] subs]
+                                  [(:name p) [{:ts ts :ret ret :name (:name p) :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers (:name p)))}]]))]
+          (when (seq procs)
+            {:module (if (seq subs) fm m) :procs procs
+             :text (str (to-fortran-all text path {}) (when (seq subs) (str "\n" (sub-wrapper-module m fm unit subs procs))))}))))))
 
 ;; ---- the report, in clotran compile --report's form (clotran/src/clj/clotran/tiers.cljf)
 (defn explain "What a finding code means." [code]
