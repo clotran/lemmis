@@ -54,6 +54,24 @@ end macro
 macro expr case(x, v, r, rest...)
   if?((x) == (v), r, case(x, rest...))
 end macro
+macro expr cond_thread(x)
+  x
+end macro
+macro expr cond_thread(x, t, f(args...), rest...)
+  cond_thread(if?(t, f(x, args...), x), rest...)
+end macro
+macro expr cond_thread(x, t, f, rest...)
+  cond_thread(if?(t, f(x), x), rest...)
+end macro
+macro expr cond_thread_last(x)
+  x
+end macro
+macro expr cond_thread_last(x, t, f(args...), rest...)
+  cond_thread_last(if?(t, f(args..., x), x), rest...)
+end macro
+macro expr cond_thread_last(x, t, f, rest...)
+  cond_thread_last(if?(t, f(x), x), rest...)
+end macro
 macro expr ->(x, f(args...), rest...)
   ->(f(x, args...), rest...)
 end macro

@@ -81,6 +81,8 @@
    ["fortran.cljf" "(when (seq skipped) [" "(when false [" "--partial does not name what it skipped" :partial]
    ["emit.cljf" "(count (take-while #(not= % o) dummies))" "0" "a subroutine seen as a function returns its first dummy, not the out one" :to-clotran]
    ["fortran.cljf" "(if (= (:name %) (:name out)) \"r\" (fname (:name %)))" "(fname (:name %))" "the subroutine wrapper does not pass its result as the out argument" :to-clotran]
+   ["macro.cljf" "cond_thread_last(if?(t, f(args..., x), x), rest...)" "cond_thread_last(if?(t, f(x, args...), x), rest...)" "cond_thread_last threads first" :macro]
+   ["macro.cljf" "cond_thread(if?(t, f(x), x), rest...)" "cond_thread(if?(t, x, f(x)), rest...)" "cond_thread applies f when the test fails" :macro]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]

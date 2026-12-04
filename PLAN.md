@@ -539,3 +539,5 @@ its inputs that returns the out value: `(s/divmod a b)` in clotran. Interpreted:
 (emit.cljf proc-form); compiled: lemmis.fortran/interface writes module `m_fn` (m's functions re-exported, each such
 subroutine as a function of the same name calling it) and clotran uses that module. Other shapes stay unreachable.
 Test: test/to-clotran/cl_calls (polar, divmod), 2 mutation rules.
+
+**cond_thread, cond_thread_last** (2026-12-04): the pure form of Clojure's `cond->`/`cond->>` (`cond_thread(x, test, f(args...), ...)`): each step is `if?(test, f(x, args...), x)`. A macro name cannot contain `->` (it lexes as two tokens), hence the spelling. x is written twice per step, so n steps grow as 2^n text; keep them few. `some->` has no meaning in tier A (a Fortran scalar is never nil). Tests in test/macro/case.lms with the built-in form in ref/.

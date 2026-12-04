@@ -6,5 +6,20 @@ contains
     do i = 0, 4
       print *, i, if?(i == 1, 10, if?(i == 2, 20, if?(i == 3, 30, -1)))
     end do
+    print *, if?(3 > 2, minus(if?(.false., plus(if?(.true., plus(5, 10), 5), 100), if?(.true., plus(5, 10), 5)), 1), if?(.false., plus(if?(.true., plus(5, 10), 5), 100), if?(.true., plus(5, 10), 5)))
+    print *, if?(1 > 2, minus(100, if?(.true., minus(10, 5), 5)), if?(.true., minus(10, 5), 5))
+    print *, if?(.true., neg(7), 7)
   end subroutine run
+  integer function plus(a, b)
+    integer, intent(in) :: a, b
+    plus = a + b
+  end function plus
+  integer function minus(a, b)
+    integer, intent(in) :: a, b
+    minus = a - b
+  end function minus
+  integer function neg(a)
+    integer, intent(in) :: a
+    neg = -a
+  end function neg
 end module case
