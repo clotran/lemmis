@@ -75,6 +75,10 @@
    ["typer.cljf" "(when-not (and (= (:k ta) (:k tb)) (= (:len ta) (:len tb)))" "(when false" "if? values of different types are accepted" :macro]
    ["macro.cljf" ":block (mapv st-text (:block (get b \"body\")))" ":block []" "a procedural macro gets no block" :macro]
    ["macro.cljf" "(mapv (fn [s] (with-meta (at s)" "(mapv (fn [s] (with-meta s" "a procedural expansion keeps the generated text's positions" :macro]
+   ["macro.cljf" "if?((x) == (v), r, d)" "if?((x) == (v), d, r)" "case's last clause takes the default when it matches" :macro]
+   ["macro.cljf" "if?((x) == (v), r, case(x, rest...))" "if?((x) /= (v), r, case(x, rest...))" "case takes a clause when it does not match" :macro]
+   ["fortran.cljf" "(filterv #(= :A (:tier (get (:procs r) (:name %)))) ps)" "ps" "--partial keeps the tier-B procedures" :partial]
+   ["fortran.cljf" "(when (seq skipped) [" "(when false [" "--partial does not name what it skipped" :partial]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
@@ -89,6 +93,7 @@
   (case check
     :two-path (apply p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") corpus)
     :two-path-derived (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") (str here "/derived"))
+    :partial (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/partial.bb"))
     :macro (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/macro.bb"))
     :typer (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/typer.bb"))
     :to-clotran (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/to_clotran.bb") "--fuzz" "1" "6" (str here "/to-clotran/cl_calls"))))

@@ -1,0 +1,10 @@
+module case
+  implicit none
+contains
+  subroutine run()
+    integer :: i
+    do i = 0, 4
+      print *, i, case(i, 1, 10, 2, 20, 3, 30, -1)
+    end do
+  end subroutine run
+end module case

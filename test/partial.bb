@@ -6,8 +6,8 @@
 (def root (str (fs/parent (fs/parent (fs/absolutize *file*)))))
 (def clotran (or (System/getenv "CLOTRAN") "/Users/james/clotran/clotran/clotran"))
 (defn ct [& args] (apply p/shell {:out :string :err :string :continue true :dir root
-                                  :extra-env {"CLOTRAN_PATH" (str root "/src")}} clotran "-m" "lemmis.fortran" args))
-(def f "test/fortran-cases/mixed.lms")
+                                  :extra-env {"CLOTRAN_PATH" (or (System/getenv "LEMMIS_SRC") (str root "/src"))}} clotran "-m" "lemmis.fortran" args))
+(def f "test/partial/mixed.lms")
 (def out (str (fs/create-temp-dir) "/mixed.f90"))
 (def fails
   (cond-> []
