@@ -1,0 +1,19 @@
+! a module with a tier-B procedure: --partial emits the tier-A ones
+module mixed
+  use clojure.string, only: join
+  implicit none
+contains
+  integer function twice(x)
+    integer, intent(in) :: x
+    twice = 2 * x
+  end function twice
+  function names(xs) result(s)
+    val :: xs
+    character(len=40) :: s
+    s = join(', ', xs)
+  end function names
+  integer function useit(n)
+    integer, intent(in) :: n
+    useit = twice(n) + 1
+  end function useit
+end module mixed

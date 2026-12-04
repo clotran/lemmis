@@ -252,8 +252,11 @@
   ([text path] (to-fortran text path {}))
   ([text path opts]
    (let [r (ty/check text path opts)
-         _ (not-tier-a! path r)
-         unit (:unit r)
+         partial? (and (:partial opts) (= :module (:unit (:unit r))))   ; a module keeps only its tier-A procedures
+         _ (when-not partial? (not-tier-a! path r))
+         unit (cond-> (:unit r)
+                partial? (update :procs (fn [ps] (filterv #(= :A (:tier (get (:procs r) (:name %)))) ps))))
+         skipped (when partial? (sort (keep (fn [[n {:keys [tier]}]] (when (= :B tier) n)) (:procs r))))
          helpers (atom [])
          taken (atom (set (map :name (:procs unit))))
          ctx {:tagged (:tagged opts)
@@ -280,6 +283,7 @@
                (mapcat wrap (concat
                 [(str (if mod? "module " "program ") nm)]
                 (map #(str "  " %) uses)
+                (when (seq skipped) [(str "  ! tier B, not translated (they stay Lemmis): " (str/join ", " skipped))])
                 ["  implicit none"]
                 (when mod? (map #(str "  " %) (spec-lines ctx (:specs unit))))
                 (when mod? (when (seq @helpers) (map #(str "  private :: " (first %)) @helpers)))
@@ -364,7 +368,7 @@
     (:procs r)))
 
 (defn -main
-  "clotran -m lemmis.fortran [--report | --tagged | --explain CODE] FILE.lms [OUT.f90]"
+  "clotran -m lemmis.fortran [--report | --partial | --tagged | --explain CODE] FILE.lms [OUT.f90]"
   [& args]
   (let [flags (set (filter #(str/starts-with? % "--") args))
         [f out] (remove #(str/starts-with? % "--") args)]
@@ -374,6 +378,6 @@
       (flags "--report") (report (slurp f) f)
       (flags "--expand") (do (println ((resolve 'lemmis.macro/expand) (slurp f) f (flags "--once")))
                           (when (flags "--tier") (println) (report (slurp f) f)))
-      :else (let [t (to-fortran-all (slurp f) f {:tagged (flags "--tagged")})]
+      :else (let [t (to-fortran-all (slurp f) f {:tagged (flags "--tagged") :partial (flags "--partial")})]
               (if out (spit out t) (print t))
               (flush)))))
