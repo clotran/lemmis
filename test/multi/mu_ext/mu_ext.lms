@@ -6,6 +6,6 @@ contains
   subroutine run()
     type(point) :: p
     p = point(3.0d0, -4.5d0)
-    print *, norm1(p)
+    print *, norm1(p), dist2(p)
   end subroutine run
 end module mu_ext

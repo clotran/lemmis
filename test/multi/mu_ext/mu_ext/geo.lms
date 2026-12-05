@@ -3,4 +3,10 @@ module mu_ext.geo
   type :: point
     real(8) :: x, y
   end type point
+contains
+  subroutine twice(a, b)
+    real(8), intent(in) :: a
+    real(8), intent(out) :: b
+    b = 2.0d0 * a
+  end subroutine twice
 end module mu_ext.geo

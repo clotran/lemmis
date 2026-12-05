@@ -339,6 +339,14 @@
                 (when (seq contains) (cons "contains" contains))
                 [(str "end " (if mod? "module " "program ") nm) ""]))))))
 
+(defn- dedupe-modules
+  "text with a module written twice (a clotran namespace's text carries the Lemmis modules it calls, which the
+  program may use itself) kept once, the first."
+  [text]
+  (let [seen (atom #{})]
+    (str/replace text #"(?ms)^module (\w+)\n.*?^end module \1\n"
+                 (fn [[blk nm]] (if (@seen nm) "" (do (swap! seen conj nm) blk))))))
+
 (defn to-fortran-all
   "The Fortran of a Lemmis source text and of every Lemmis module it uses, as one text,
   dependencies first (Fortran needs a module before the unit that uses it)."
@@ -347,9 +355,10 @@
    (let [r (ty/check text path opts)]
      ;; modules clotran wrote (its support module once, a namespace's pure module) carry a !@clotran line, so a
      ;; build can hold them to clotran's own flags and the Lemmis modules to the strict ones
-     (str/join "\n" (concat (when-let [s (:support r)] [(str "!@clotran\n" s)])
-                            (map (fn [[_ p t f]] (if f (str "!@clotran\n" f) (to-fortran t p opts))) (:deps r))
-                            [(to-fortran text path opts)])))))
+     (dedupe-modules
+      (str/join "\n" (concat (when-let [s (:support r)] [(str "!@clotran\n" s)])
+                             (map (fn [[_ p t f]] (if f (str "!@clotran\n" f) (to-fortran t p opts))) (:deps r))
+                             [(to-fortran text path opts)]))))))
 
 (defn- fsub-shape
   "A subroutine whose dummies are intent(in) scalars and exactly one intent(out) scalar, all of a kind clotran
@@ -366,13 +375,13 @@
             {:ts ts :ret ret :out (first outs) :dummies ds}))))))
 
 (defn- sub-wrapper-module
-  "module m_fn: m's functions, and each qualifying subroutine as a function (the same name) calling it."
-  [m fm unit subs procs]
+  "module m_fn: m's functions and public record types, and each qualifying subroutine as a function (the same name) calling it."
+  [m fm unit subs procs recs]
   (let [subnames (set (map (comp :name first) subs))
         fns (remove subnames (keys procs))]
     (str/join "\n"
       (concat [(str "module " fm)
-               (str "  use " m ", only: " (str/join ", " (concat (map fname fns) (map #(str "lms_" (fname %) " => " (fname %)) subnames))))
+               (str "  use " m ", only: " (str/join ", " (concat (map fname fns) (map fname (keys recs)) (map #(str "lms_" (fname %) " => " (fname %)) subnames))))
                "  implicit none" "contains"]
               (mapcat (fn [[p {:keys [dummies out]}]]
                         (let [n (fname (:name p))
@@ -425,7 +434,7 @@
                                   [(:name p) [{:ts ts :ret ret :name (:name p) :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers (:name p)))}]]))]
           (when (or (seq procs) (seq recs))
             {:module (if (seq subs) fm m) :procs procs :records recs
-             :text (str (to-fortran-all text path {}) (when (seq subs) (str "\n" (sub-wrapper-module m fm unit subs procs))))}))))))
+             :text (str (to-fortran-all text path {}) (when (seq subs) (str "\n" (sub-wrapper-module m fm unit subs procs recs))))}))))))
 
 ;; ---- the report, in clotran compile --report's form (clotran/src/clj/clotran/tiers.cljf)
 (defn explain "What a finding code means." [code]

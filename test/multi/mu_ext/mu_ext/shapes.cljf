@@ -1,5 +1,7 @@
 (ns mu_ext.shapes
   "A clotran namespace that reads a record Lemmis defines."
-  (:require [mu_ext.geo]))
+  (:require [mu_ext.geo :refer [twice]]))
 
 (defn norm1 ^double [p] (+ (abs (:x p)) (abs (:y p))))
+
+(defn dist2 ^double [p] (twice (norm1 p)))

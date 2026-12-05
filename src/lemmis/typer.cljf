@@ -822,7 +822,7 @@
                              :let [vs (filterv #(and (every? ts->type (:ts %)) (or (= :nil (:ret %)) (ts->type (:ret %)))) vs)]
                              :when (seq vs)]
                          [n vs]))]
-    {:module (:module g) :support (:support g) :module-text (:module-text g) :interface iface
+    {:module (:module g) :support (:support g) :module-text (str (:ext-text g) (:module-text g)) :interface iface
      :records (into {} (for [[n r] (:records g) :when (not (:ext r))] [(str/lower-case n) (str (str/replace (str/lower-case n) #"[^a-z0-9]" "_") "_t")]))
      :why (into {} (map (fn [[s w]] [(str/lower-case (str/replace (name s) #"[^A-Za-z0-9]" "_")) w]) (:skipped g)))}))
 
