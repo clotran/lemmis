@@ -62,8 +62,8 @@
   ([v form cur]
    (case (:k v)
      :derived form
-     :char (if (= :star (:len v))
-             (if cur (list 'lemmis.rt/conv-char (list 'clojure.core/count cur) form) form)
+     :char (if (#{:star :alloc} (:len v))
+             (if (and cur (= :star (:len v))) (list 'lemmis.rt/conv-char (list 'clojure.core/count cur) form) form)
              (list 'lemmis.rt/conv-char (:len v) form))
      (list 'lemmis.rt/conv (:k v) form))))
 
@@ -234,12 +234,12 @@
                   env (assoc-in env [:vars n] v)
                   env (if (and (:parameter a) (= :int4 (:k ty))) (if-let [c (x/const-int env (:init en))] (assoc-in env [:kinds n] c) env) env)
                   init (cond (:parameter a) (conv-form v (if-let [c (and (#{:int1 :int2 :int4 :int8} (:k ty)) (x/const-int env (:init en)))] c (ex env (:init en))))
-                             dummy? (when (zero? (:rank v)) (if (= :char (:k v)) (when-not (= :star (:len v)) (list 'lemmis.rt/conv-char (:len v) (symbol n)))
+                             dummy? (when (zero? (:rank v)) (if (= :char (:k v)) (when-not (#{:star :alloc} (:len v)) (list 'lemmis.rt/conv-char (:len v) (symbol n)))
                                                                 (list 'lemmis.rt/conv-in (:k v) (symbol n) (str who))))
                              dims (list 'lemmis.rt/new-array (if (= :char (:k v)) [:char (:len v)] (:k v))
                                         (list 'clojure.core/inc (list 'clojure.core/- (list 'clojure.core/long (ex env hi)) lo-n)))
                              (= :derived (:k v)) (x/derived-zero env (:tn v))
-                             (= :char (:k v)) (list 'lemmis.rt/blank (:len v))
+                             (= :char (:k v)) (if (= :alloc (:len v)) "" (list 'lemmis.rt/blank (:len v)))
                              :else (list 'lemmis.rt/zero (:k v)))]
               [env (cond-> (if init (conj bs (symbol n) init) bs)
                      ;; an explicit-shape dummy is its actual's first n elements (15.5.2.11)
@@ -260,7 +260,7 @@
               (do (when (get-in env [:vars res]) (fail env p (str res " is typed twice")))
                   (assoc-in env [:vars res] (assoc (x/type-kind env (:type p)) :rank 0 :lo 1)))
               env)
-        bs (if (and fn? (:type p)) (conj bs (symbol res) (if (= :char (get-in env [:vars res :k])) (list 'lemmis.rt/blank (get-in env [:vars res :len])) (list 'lemmis.rt/zero (get-in env [:vars res :k])))) bs)
+        bs (if (and fn? (:type p)) (conj bs (symbol res) (if (= :char (get-in env [:vars res :k])) (if (= :alloc (get-in env [:vars res :len])) "" (list 'lemmis.rt/blank (get-in env [:vars res :len]))) (list 'lemmis.rt/zero (get-in env [:vars res :k])))) bs)
         _ (doseq [d dummies] (when-not (get-in env [:vars d]) (fail env p (str "the dummy argument " d " is not declared (implicit none)"))))
         _ (when fn?
             (let [rv (get-in env [:vars res])]

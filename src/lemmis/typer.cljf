@@ -52,7 +52,7 @@
                 (rk? k) (str "real(" (subs (name k) 4) ")")
                 (ck? k) (str "complex(" (subs (name k) 7) ")")
                 (= k :logical) "logical"
-                (= k :char) (str "character(len=" (case (:len t) :star "*" nil ":" (:len t)) ")")
+                (= k :char) (if (= :alloc (:len t)) "string" (str "character(len=" (case (:len t) :star "*" nil ":" (:len t)) ")"))
                 (= k :derived) (str "type(" (:tn t) ")")
                 :else "a Clojure value")]
     (if (= 1 (:rank t)) (str "a rank-1 " s " array") s)))
@@ -151,7 +151,8 @@
           (doseq [[n t] [[(:a e) ta] [(:b e) tb]]]
             (when-not (or (clj? t) (= :char (:k t))) (fail env n (str "the operands of // are character; this is " (tname t)))))
           (if (or (clj? ta) (clj? tb)) {:k :clj}
-              {:k :char :len (when (and (integer? (:len ta)) (integer? (:len tb))) (+ (:len ta) (:len tb)))}))
+              {:k :char :len (cond (or (= :alloc (:len ta)) (= :alloc (:len tb))) :alloc   ; ext: a string with anything is a string
+                                   (and (integer? (:len ta)) (integer? (:len tb))) (+ (:len ta) (:len tb)))}))
       (rel-ops o)
       (do (scalar! env (:a e) ta (str "the left operand of " o)) (scalar! env (:b e) tb (str "the right operand of " o))
           (cond (or (clj? ta) (clj? tb)) {:k :logical}
@@ -159,7 +160,12 @@
                 (do (when (and (or (ck? (:k ta)) (ck? (:k tb))) (not (#{"==" "/="} o)))
                       (fail env e (str "complex values are compared only by == and /=, not " o)))
                     {:k :logical})
-                (and (= :char (:k ta)) (= :char (:k tb))) {:k :logical}
+                (and (= :char (:k ta)) (= :char (:k tb)))
+                (let [sa (= :alloc (:len ta)) sb (= :alloc (:len tb))
+                      lit? #(= :str (:op %))]   ; a literal adapts to a string; a character variable or expression does not
+                  (when (and (not= sa sb) (not (lit? (if sa (:b e) (:a e)))))
+                    (fail env e (str "compares a string with a character (" (tname (if sa tb ta)) "): the two disagree about trailing blanks; write string(c) to keep c's padding, or string(trim(c)) to drop it")))
+                  {:k :logical})
                 (and (= :logical (:k ta)) (= :logical (:k tb)))
                 (fail env e (str "logical values are compared by " (if (= o "/=") ".neqv." ".eqv.") ", not " o))
                 :else (fail env e (str "cannot compare " (tname ta) " with " (tname tb)))))
@@ -374,6 +380,10 @@
           (assign-ok! env ae c (:t a)))
         (assoc e :args args :t {:k :derived :tn n :rank 0}))
       (and (= "if?" n) (= :name (:fname e)) (not v) (not g)) (iff-type env e)
+      (and (= "string" n) (= :name (:fname e)) (not v) (not g) (= 1 (count (:args e))) (empty? (:kwargs e)))
+      (let [a (tx env (first (:args e)))]
+        (when-not (or (clj? (:t a)) (= :char (:k (:t a)))) (fail env a (str "string(...) takes a character; this is " (tname (:t a)))))
+        (assoc e :args [a] :t {:k :char :len :alloc} :string-conv true))
       (= :cname (:fname e))
       (let [args (mapv #(tx env %) (:args e))]
         (assoc e :args args :t (find! env e "B003" (str "calls the Clojure function " n) "its result is a Clojure value; write the computation as a Fortran procedure of the module")))
@@ -556,7 +566,10 @@
   (let [vars (decl-vars env (:specs p) (:args p))
         rn (result-name p)
         res (when rn (if (:type p) (assoc (x/type-kind env (:type p)) :rank 0) (get vars rn)))]
-    {:dummies (mapv #(assoc (get vars %) :name %) (:args p))
+    {:dummies (mapv #(let [d (assoc (get vars %) :name %)]
+                       (when (and (= :alloc (:len d)) (not= :in (:intent d)))
+                         (fail env p (str "the string dummy " % " must be intent(in) (a string that is changed through a dummy is refused in version 0)")))
+                       d) (:args p))
      :result (when res (select-keys res [:k :rank :len :tn]))}))
 
 ;; ---- statements. The val scope is lane 2's: the rest of the block it is in.

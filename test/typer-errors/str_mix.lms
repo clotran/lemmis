@@ -1,0 +1,9 @@
+! error: 7:14: compares a string with a character (character(len=4)): the two disagree about trailing blanks; write string(c) to keep c's padding, or string(trim(c)) to drop it
+module str_mix
+  implicit none
+contains
+  subroutine run()
+    string :: s; character(len=4) :: c
+    print *, s == c
+  end subroutine run
+end module str_mix

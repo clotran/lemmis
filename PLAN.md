@@ -556,3 +556,10 @@ clotran's pure path already lowers a string parameter (hint `^clotran.host.strin
 (`character(len=*)` dummies of a Lemmis function that a clotran function may call; a character actual passed to a clotran function). Both directions are tested
 (test/to-clotran/cl_calls slen, is_abc; test/multi/mu_cljf wlen). Not yet: a string RESULT in either direction (a Lemmis fixed-length character result is not exposed), bytes versus characters
 for non-ASCII text (clotran counts UTF-8 characters, Fortran bytes; the tests are ASCII), records.
+
+### The string type (2026-12-05)
+
+`string :: s` (text Fortran rejects) is a Clojure-style string: `character(len=:), allocatable`, exact length. Fortran's `character` is untouched (fixed length, blank-padded
+`==`). Comparison of two strings, or a string and a literal, is exact (compiled: private `lms_strcmp`, bytes; interpreted: Clojure `=`/`compare`); string against a
+character variable is an error; `string(c)` widens. Seam: a string dummy is a clotran string parameter, exact on both sides (test/to-clotran: is_abc_exact vs is_abc).
+Not yet: string dummies other than intent(in), string results of Lemmis functions seen from clotran, count/subs on strings, components and arrays of strings, UTF-8 characters (compare is by byte/ASCII).

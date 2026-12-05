@@ -1,0 +1,23 @@
+module str
+  implicit none
+contains
+  logical function same(a, b)
+    string, intent(in) :: a, b
+    same = a == b
+  end function same
+  subroutine run()
+    string :: s, t
+    character(len=4) :: c
+    s = 'a '
+    t = 'a'
+    print *, s == t, s == 'a ', t == 'a', s /= t
+    print *, s < t, t < s, s > t, 'b' > t, s >= 'a ', t <= 'a'
+    c = 'a'
+    print *, c == 'a   ', c == 'a'
+    t = c
+    print *, len(t), t == 'a', t == 'a   '
+    t = string(c) // 'x'
+    print *, t, len(t)
+    print *, same(s, t), same('q', 'q'), same('q', 'q ')
+  end subroutine run
+end module str

@@ -53,11 +53,14 @@
     :complex (str "(" (ex ctx (:re e)) ", " (ex ctx (:im e)) ")")
     :name (or (:fname e) (fname (:v e)))
     :hole (:hole ctx)
-    :ref (str (if (:intrinsic e) (:src e (:v e)) (fname (:v e))) "(" (args-text ctx (:args e) (:kwargs e)) ")")
+    :ref (if (:string-conv e) (ex ctx (first (:args e))) (str (if (:intrinsic e) (:src e (:v e)) (fname (:v e))) "(" (args-text ctx (:args e) (:kwargs e)) ")"))
     :comp (str (ex ctx (:a e)) "%" (fname (:name e)))
     :paren (str "(" (ex ctx (:a e)) ")")
     :un (if (= "not" (:o e)) (str ".not. " (ex ctx (:a e))) (str (:o e) (ex ctx (:a e))))
-    :bin (str (ex ctx (:a e)) " " (bin-text (:o e) (:o e)) " " (ex ctx (:b e)))
+    :bin (if (and (#{"==" "/=" "<" "<=" ">" ">="} (:o e)) (or (= :alloc (:len (:t (:a e)))) (= :alloc (:len (:t (:b e))))))
+           (do (when-let [f (:strcmp ctx)] (reset! f true))   ; ext: string comparison is exact, not blank-padded
+               (str "(lms_strcmp(" (ex ctx (:a e)) ", " (ex ctx (:b e)) ") " (bin-text (:o e) (:o e)) " 0)"))
+           (str (ex ctx (:a e)) " " (bin-text (:o e) (:o e)) " " (ex ctx (:b e))))
     :iff (str ((:helper! ctx) {:iff e}) "(" (str/join ", " (map (comp fname first) (:free e))) ")")
     :pipe (pipe-text ctx e)))
 
@@ -94,7 +97,10 @@
                       (when (:access a) [(name (:access a))])
                       (when (:intent a) [(str "intent(" (name (:intent a)) ")")])
                       (when (:dims a) [(str "dimension" (dims-text ctx (:dims a)))]))]
-    (str (type-text ctx (:type sp)) (str/join (map #(str ", " %) attrs)) " :: "
+    (str (if (= :alloc (:len (:type sp)))   ; ext: a string is a deferred-length allocatable; a dummy takes its actual's length
+           (if (= :in (:intent a)) "character(len=*)" "character(len=:), allocatable")
+           (type-text ctx (:type sp)))
+         (str/join (map #(str ", " %) attrs)) " :: "
          (str/join ", " (map (fn [en] (str (fname (:name en)) (when (:dims en) (dims-text ctx (:dims en)))
                                            (when (:init en) (str " = " (ex ctx (:init en))))))
                              (:ents sp))))))
@@ -265,6 +271,21 @@
             (block ctx (:body p) 2)
             [(str "  end " (name (:kind p)) " " (fname (:name p)))])))
 
+(def ^:private strcmp-lines
+  ["  pure function lms_strcmp(a, b) result(r)"
+   "    character(len=*), intent(in) :: a, b"
+   "    integer :: r, i"
+   "    r = 0"
+   "    do i = 1, min(len(a), len(b))"
+   "      if (iachar(a(i:i)) /= iachar(b(i:i))) then"
+   "        r = merge(-1, 1, iachar(a(i:i)) < iachar(b(i:i)))"
+   "        return"
+   "      end if"
+   "    end do"
+   "    if (len(a) < len(b)) r = -1"
+   "    if (len(a) > len(b)) r = 1"
+   "  end function lms_strcmp"])
+
 (defn- not-tier-a! [path r]
   (let [bs (sort (keep (fn [[n {:keys [tier]}]] (when (= :B tier) n)) (:procs r)))]
     (when (seq bs)
@@ -285,7 +306,8 @@
          skipped (when partial? (sort (keep (fn [[n {:keys [tier]}]] (when (= :B tier) n)) (:procs r))))
          helpers (atom [])
          taken (atom (set (map :name (:procs unit))))
-         ctx {:tagged (:tagged opts) :concurrent (:concurrent opts)
+         strcmp (atom false)
+         ctx {:strcmp strcmp :tagged (:tagged opts) :concurrent (:concurrent opts)
               :helper! (fn [stage]
                          (let [nm (first (remove @taken (map #(str "lms_pipe" %) (iterate inc 1))))]
                            (swap! taken conj nm)
@@ -304,7 +326,7 @@
                            (recur (inc i) (into out (if (:iff stage) (iff-lines ctx hn (:iff stage)) (helper-lines hn (:in (first (:loop stage))) stage)))))
                          out))
          uses (concat (keep use-line (:uses unit)) (when (:tagged opts) ["use lms_tagio"]))
-         contains (concat procs helper-text)]
+         contains (concat procs helper-text (when @strcmp strcmp-lines))]
      (str/join "\n"
                (mapcat wrap (concat
                 [(str (if mod? "module " "program ") nm)]
@@ -312,7 +334,7 @@
                 (when (seq skipped) [(str "  ! tier B, not translated (they stay Lemmis): " (str/join ", " skipped))])
                 ["  implicit none"]
                 (when mod? (map #(str "  " %) (spec-lines ctx (:specs unit))))
-                (when mod? (when (seq @helpers) (map #(str "  private :: " (first %)) @helpers)))
+                (when mod? (when (or (seq @helpers) @strcmp) (map #(str "  private :: " %) (concat (map first @helpers) (when @strcmp ["lms_strcmp"])))))
                 main
                 (when (seq contains) (cons "contains" contains))
                 [(str "end " (if mod? "module " "program ") nm) ""]))))))
@@ -381,7 +403,7 @@
                         (for [p (:procs unit)
                               :let [n (:name p) sig (:sig p) res (:result sig) ds (:dummies sig)
                                     ts (mapv (fn [d] (when (and (= :in (:intent d)) (or (zero? (or (:rank d) 0)) (= :colon (:hi d)))
-                                                            (or (not= :char (:k d)) (= :star (:len d))))   ; a string is character(len=*) only
+                                                            (or (not= :char (:k d)) (#{:star :alloc} (:len d))))   ; a string is character(len=*) only
                                                        (get ty/type-ts [(:k d) (or (:rank d) 0)])))
                                              ds)
                                     ret (when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (not= :char (:k res)))

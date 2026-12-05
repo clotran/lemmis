@@ -46,13 +46,19 @@
 (defn- done! [c] (when-not (at-end? c) (err c (str "unexpected '" (:v (peek-t c)) "'"))))
 
 ;; R704 intrinsic-type-spec, R706 kind-selector, R721 char-selector
+(defn- string-start?
+  "ext: string :: s, string, intent(in) :: s (Fortran has no type called string, so this is not Fortran)."
+  [c] (and (kw? c "string") (let [n (peek-t c 1)] (or (op? n "::") (op? n ",")))))
+
 (defn- type-start? [c]
   (or (and (kw? c "type") (op? (peek-t c 1) "("))
+      (string-start? c)
       (some #(kw? c %) ["integer" "real" "complex" "logical" "character"]) (kw? c "double" "precision")))
 
 (defn- type-spec [c]
   (let [t (peek-t c)]
     (cond
+      (string-start? c) (do (next-t! c) (at t {:base :character :len :alloc}))
       (and (kw? c "type") (op? (peek-t c 1) "("))
       (do (next-t! c) (next-t! c) (let [n (expect-name! c)] (expect! c ")") (at t {:base :derived :name (:v n)})))
       (kw? c "double" "precision") (do (next-t! c) (next-t! c) (at t {:base :real :kind (at t {:op :int :v "8"})}))

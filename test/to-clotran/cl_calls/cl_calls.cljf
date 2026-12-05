@@ -18,6 +18,8 @@
 
 (defn abc? ^long [^clotran.host.string s] (if (s/is_abc s) 1 0))
 
+(defn abc-exact? ^long [^clotran.host.string s] (if (s/is_abc_exact s) 1 0))
+
 (defn via-sub ^double [^double x] (+ 1.0 (s/polar x 2.0 3.0)))
 
 (defn quot-of ^long [^long a ^long b] (s/divmod a b))
@@ -33,4 +35,5 @@
     (println "signs" (sign-of 5) (sign-of -3) (sign-of 0))
     (println "twice-it" (twice-it 2.5))
     (println "strings" (str-len "hello") (str-len "") (abc? "abc") (abc? "abd"))
+    (println "exact" (abc-exact? "abc") (abc-exact? "abc ") (abc? "abc "))
     (println "via-sub" (via-sub 1.5) "quot-of" (quot-of 17 5))))

@@ -35,6 +35,11 @@ contains
     character(len=*), intent(in) :: s
     is_abc = s == 'abc'
   end function is_abc
+  ! a string compares exactly: "abc " is not "abc" here (it is, in the padded is_abc above)
+  pure logical function is_abc_exact(s)
+    string, intent(in) :: s
+    is_abc_exact = s == 'abc'
+  end function is_abc_exact
   ! one intent(out) scalar and intent(in) scalars: clotran sees a function of the inputs returning the out value
   pure subroutine polar(x, y, rr, th)
     real(8), intent(in) :: x, y, rr

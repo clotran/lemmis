@@ -94,6 +94,11 @@
 (defn le [a b] (rel :<= a b))
 (defn gt [a b] (rel :< b a))
 (defn ge [a b] (rel :<= b a))
+;; ext: string comparison is exact (Clojure's compare), not blank-padded
+(defn str-lt [a b] (neg? (compare a b)))
+(defn str-le [a b] (not (pos? (compare a b))))
+(defn str-gt [a b] (pos? (compare a b)))
+(defn str-ge [a b] (not (neg? (compare a b))))
 (defn eqv [a b] (= (boolean a) (boolean b)))
 (defn neqv [a b] (not= (boolean a) (boolean b)))
 (defn concat-str [a b] (str a b))

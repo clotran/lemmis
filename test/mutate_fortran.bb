@@ -87,6 +87,12 @@
    ["fortran.cljf" "(str I (fname (:var s)) \" = max(\" (ex ctx (:from s)) \", \" (ex ctx (:to s)) \" + 1)\")" "(str I \"continue\")" "the loop variable after a concurrent loop is not restored" :concurrent]
    ["fortran.cljf" "(nil? (:step s)) (seq body)" "(seq body)" "a stepped DO becomes concurrent" :concurrent]
    ["typer.cljf" ":string {:k :char :len nil}})" ":string {:k :real8}})" "a clotran string is typed as a real" :to-clotran]
+   ["emitx.cljf" ":name (= :alloc (:len (get-in env [:vars (:v e)])))" ":name false" "a string variable compares blank-padded when interpreted" :two-path]
+   ["fortran.cljf" "(or (= :alloc (:len (:t (:a e)))) (= :alloc (:len (:t (:b e)))))" "(and (= :alloc (:len (:t (:a e)))) (= :alloc (:len (:t (:b e)))))" "a string compares exactly only against another string, compiled" :two-path]
+   ["fortran.cljf" "\"    if (len(a) < len(b)) r = -1\"" "\"    if (len(a) < len(b)) r = 1\"" "a shorter string sorts after its extension" :two-path]
+   ["emit.cljf" ":char (if (#{:star :alloc} (:len v))" ":char (if (#{:star} (:len v))" "assigning to a string pads it" :two-path]
+   ["typer.cljf" "(when (and (not= sa sb) (not (lit? (if sa (:b e) (:a e)))))" "(when (and false (not (lit? (if sa (:b e) (:a e)))))" "a string is compared with a character variable" :typer]
+   ["typer.cljf" "(when (and (= :alloc (:len d)) (not= :in (:intent d)))" "(when (and false (not= :in (:intent d)))" "a string dummy may be changed through the call" :typer]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
