@@ -33,14 +33,50 @@
 
 (def ^:private core-names (set (map name (keys (ns-publics 'clojure.core)))))
 
-(defn- use-require [u]
-  (let [ns (symbol (:name u))]
+(defn- use-require [types u0]
+  (let [ns (symbol (:name u0))
+        ;; ext: a derived type brought in by use is not a Clojure name
+        u (cond-> u0 (:only u0) (update :only #(vec (remove (fn [[l _]] (contains? types l)) %)))
+                     (:renames u0) (update :renames #(vec (remove (fn [[l _]] (contains? types l)) %))))]
     (cond
       (:only u) (let [ps (:only u)
                       ren (into {} (keep (fn [[l r]] (when (not= l r) [(symbol r) (symbol l)])) ps))]
                   (cond-> [ns :refer (vec (map (comp symbol second) ps))] (seq ren) (conj :rename ren)))
       (:renames u) [ns :refer :all :rename (into {} (map (fn [[l r]] [(symbol r) (symbol l)]) (:renames u)))]
       :else [ns :refer :all])))
+
+(declare module-env*)
+(def ^:private ^:dynamic *importing* #{})
+
+(defn- imported-types
+  "ext: the derived types of the Lemmis modules this unit uses, {local-name {:comps [...]}}: the public types of each
+  module a/b/c.lms found under the file's own root, those the use asks for (only:, renames) or all of them."
+  [path unit uses]
+  (let [segs (lib-of-path path)
+        nm (:name unit)
+        n (count (str/split nm #"\."))
+        root (when (and segs (>= (count segs) n))
+               (let [p (str/replace path "\\" "/") tail (str "/" (str/replace nm "." "/") ".lms")]
+                 (if (str/ends-with? p tail) (subs p 0 (- (count p) (count tail))) (let [i (str/last-index-of p "/")] (if i (subs p 0 i) ".")))))]
+    (when root
+      (reduce
+       (fn [ts u]
+         (let [dp (str root "/" (str/replace (:name u) "." "/") ".lms")
+               text (when-not (*importing* (:name u)) (try (slurp dp) (catch clotran.host.throwable _ nil)))
+               dunit (when text (try (first (binding [*importing* (conj *importing* nm)] (parse/units text dp))) (catch clotran.host.throwable _ nil)))]
+           (if-not (and dunit (= :module (:unit dunit)))
+             ts
+             (let [denv (binding [*importing* (conj *importing* nm)] (first (module-env* dp dunit)))
+                   acc (reduce (fn [a sp] (if (= :access (:spec sp))
+                                            (if (empty? (:names sp)) (assoc a :default (:v sp)) (reduce #(assoc-in %1 [:names %2] (:v sp)) a (:names sp)))
+                                            a))
+                               {:default :public :names {}} (:specs dunit))
+                   pub (into {} (filter (fn [[tn _]] (= :public (get-in acc [:names tn] (:default acc)))) (:types denv)))
+                   pairs (cond (:only u) (keep (fn [[l r]] (when (contains? pub r) [l r])) (:only u))
+                               :else (concat (map (fn [k] [k k]) (remove (set (map second (:renames u))) (keys pub)))
+                                             (keep (fn [[l r]] (when (contains? pub r) [l r])) (:renames u))))]
+               (reduce (fn [ts [l r]] (assoc ts l (get pub r))) ts pairs)))))
+       {} (remove #(= "iso_fortran_env" (:name %)) uses)))))
 
 (defn- module-env [path unit]
   (let [uses (concat (:uses unit) (mapcat :uses (:procs unit)))
@@ -56,12 +92,14 @@
                                                                                            (map (fn [en] [(:name en) t]) (:ents d))))
                                                                                   (:comps sp)))}))
                                     ts))
-                      {} (:specs unit))
+                      (imported-types path unit uses) (:specs unit))
         env {:path path :types types :kinds kinds :globals {} :refers (set (mapcat #(map first (concat (:only %) (:renames %))) uses))
              :vars {} :host #{} :pool (atom {:order [] :syms {}}) :gen (atom 0)}]
     (when-let [n (some (fn [u] (when (:only u) (some (fn [[_ r]] (when (and (= "iso_fortran_env" (:name u)) (not (x/iso-kinds r))) r)) (:only u)))) uses)]
       (x/fail env unit (str "iso_fortran_env's " n " is refused in version 0 (its kind constants are in)")))
     [env (remove #(= "iso_fortran_env" (:name %)) uses)]))
+
+(def module-env* module-env)
 
 (defn- module-specs
   "A module's or program's specification part: [env param-defs access]."
@@ -109,7 +147,7 @@
                       (assoc-in env [:globals (:name p)] {:what :proc :proc p :kind (:kind p)}))
                     env procs)
         private? (fn [n] (= :private (get-in access [:names n] (:default access))))
-        _ (doseq [n (keys (:names access))] (when-not (get-in env [:globals n]) (x/fail env unit (str "the access statement names " n ", which the module does not define"))))
+        _ (doseq [n (keys (:names access))] (when-not (or (get-in env [:globals n]) (get-in env [:types n])) (x/fail env unit (str "the access statement names " n ", which the module does not define"))))
         host (when program? (set (mapcat (fn [sp] (when (= :decl (:spec sp)) (map :name (:ents sp)))) (:specs unit))))
         param-defs (mapv (fn [[n en form]] (x/m env en (list (if (private? n) 'def- 'def) (symbol n) form))) params)
         penv (assoc env :host (or host #{}))
@@ -121,7 +159,7 @@
         clash (sort (filter core-names (concat own (map first (mapcat #(concat (:only %) (:renames %)) uses)))))
         nsf (x/m env unit (list* 'ns (symbol (:name unit))
                                  (concat (when (seq clash) [(list :refer-clojure :exclude (vec (map symbol clash)))])
-                                         [(list* :require '[fortran.ops] '[lemmis.rt] (map use-require uses))])))]
+                                         [(list* :require '[fortran.ops] '[lemmis.rt] (map #(use-require (:types env) %) uses))])))]
     (into [nsf]
           (concat (when (seq procs) [(x/m env unit (list* 'declare (map (comp symbol :name) procs)))])
                   (map #(x/m env unit %) pool)

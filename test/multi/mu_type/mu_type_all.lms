@@ -1,0 +1,11 @@
+module mu_type_all
+  use geo
+  implicit none
+contains
+  subroutine run()
+    type(point) :: p
+    p%x = -2.0d0
+    p%y = 0.5d0
+    print *, norm1(p)
+  end subroutine run
+end module mu_type_all

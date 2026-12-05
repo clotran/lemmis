@@ -1,0 +1,12 @@
+module geo
+  implicit none
+  type :: point
+    real(8) :: x
+    real(8) :: y
+  end type point
+contains
+  pure real(8) function norm1(p)
+    type(point), intent(in) :: p
+    norm1 = abs(p%x) + abs(p%y)
+  end function norm1
+end module geo

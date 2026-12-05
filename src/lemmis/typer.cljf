@@ -861,9 +861,11 @@
                 (:only u)
                 (concat (map (fn [n] [n n]) (remove renamed (sort (keys pub)))) (:renames u)))]
     (reduce (fn [env [l r]]
+              (if (and (not (get pub r)) (contains? (:types (:env dep)) r))
+                env   ; ext: a derived type, brought in by the reader
               (let [g (or (get pub r) (fail env u (str "module " m " has no public procedure or parameter " r)))]
                 (cond-> (assoc-in env [:globals l] (assoc g :from m))
-                  ((:printers (:env dep)) r) (update :printers conj l))))
+                  ((:printers (:env dep)) r) (update :printers conj l)))))
             env pairs)))
 
 (defn- note-b

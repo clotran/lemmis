@@ -61,7 +61,7 @@
    ["typer.cljf" "(when (and dp (not cljf?) ((:stack opts) m))" "(when false" "a circular use is not refused" :typer]
    ["fortran.cljf" "(if (= l r) l (str l \" => \" r))) (:only u))" "(if (= l r) l (str r \" => \" l))) (:only u))" "a renamed import is written the wrong way round" :two-path]
    ;; a clotran function calling a Lemmis module (the other direction)
-   ["fortran.cljf" "(when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)))\n                                          (get ty/type-ts [(:k res) 0]))" "(when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)))\n                                          (get ty/type-ts [(:k res) 1]))" "a Lemmis function's result type is looked up as an array" :to-clotran]
+   ["fortran.cljf" "(when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (not= :char (:k res)))\n                                          (get ty/type-ts [(:k res) 0]))" "(when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (not= :char (:k res)))\n                                          (get ty/type-ts [(:k res) 1]))" "a Lemmis function's result type is looked up as an array" :to-clotran]
    ;; the macro expander
    ["macro.cljf" "(op? (peek out) \",\") (recur more (pop out))" "(op? (peek out) \",\") (recur more out)" "an empty rest leaves its comma behind" :macro]
    ["macro.cljf" "(some (fn [r] (when-let [b (match-list (:items r) args)] [r b])) rules)" "(some (fn [r] (when-let [b (match-list (:items r) args)] [r b])) (reverse rules))" "the last matching rule wins" :macro]
@@ -93,6 +93,8 @@
    ["emit.cljf" ":char (if (#{:star :alloc} (:len v))" ":char (if (#{:star} (:len v))" "assigning to a string pads it" :two-path]
    ["typer.cljf" "(when (and (not= sa sb) (not (lit? (if sa (:b e) (:a e)))))" "(when (and false (not (lit? (if sa (:b e) (:a e)))))" "a string is compared with a character variable" :typer]
    ["typer.cljf" "(when (and (= :alloc (:len d)) (not= :in (:intent d)))" "(when (and false (not= :in (:intent d)))" "a string dummy may be changed through the call" :typer]
+   ["reader.cljf" "(= :public (get-in acc [:names tn] (:default acc)))" "true" "a private type of a used module is imported" :typer]
+   ["reader.cljf" "(keep (fn [[l r]] (when (contains? pub r) [l r])) (:only u))" "(map (fn [[l r]] [l r]) (:only u))" "use only: asks for a type the module does not have" :two-path]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
@@ -101,7 +103,7 @@
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 
-(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") "--fuzz" "1" "25"])
+(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") (str here "/multi/mu_type/mu_type.lms") (str here "/multi/mu_type/mu_type_all.lms") "--fuzz" "1" "25"])
 
 (defn run-check [check src]
   (case check

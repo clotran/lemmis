@@ -563,3 +563,10 @@ for non-ASCII text (clotran counts UTF-8 characters, Fortran bytes; the tests ar
 `==`). Comparison of two strings, or a string and a literal, is exact (compiled: private `lms_strcmp`, bytes; interpreted: Clojure `=`/`compare`); string against a
 character variable is an error; `string(c)` widens. Seam: a string dummy is a clotran string parameter, exact on both sides (test/to-clotran: is_abc_exact vs is_abc).
 Not yet: string dummies other than intent(in), string results of Lemmis functions seen from clotran, count/subs on strings, components and arrays of strings, UTF-8 characters (compare is by byte/ASCII).
+
+### Derived types across modules (2026-12-05)
+
+`use geo, only: point, norm1` (or plain `use geo`) brings a public derived type of another Lemmis module (a/b/c.lms under the file's own root): the reader reads
+the used file's typedefs (lemmis.reader/imported-types; `private :: t` hides a type; only: and renames work on types), so both paths know the type;
+compiled it is Fortran's own use. Interpreted values are keyword maps either way. Test: test/multi/mu_type, typer-errors/ty_private.
+Next for records: a clotran defrecord imported the same way (its fields' hints give the components; a Lemmis type emitted as a real defrecord so clotran code sees one value).

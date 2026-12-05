@@ -1,0 +1,10 @@
+module dep.ue_t
+  implicit none
+  private :: hidden
+  type :: hidden
+    integer :: a
+  end type hidden
+  type :: shown
+    integer :: a
+  end type shown
+end module dep.ue_t

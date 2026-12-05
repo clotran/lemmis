@@ -1,0 +1,10 @@
+! error: 7:5: no type hidden is defined in this module
+module ty_private
+  use dep.ue_t, only: hidden, shown
+  implicit none
+contains
+  subroutine run()
+    type(hidden) :: h
+    print *, 1
+  end subroutine run
+end module ty_private
