@@ -1,0 +1,11 @@
+module mu_str
+  use mu_str.shout
+  implicit none
+contains
+  subroutine run()
+    string :: s
+    s = hi("bob")
+    print *, s, len(s)
+    print *, same(s, "hello, bob!")
+  end subroutine run
+end module mu_str

@@ -588,4 +588,6 @@ Lemmis's typer maps a derived type to the tag `:record/<name>` when it is not a 
 keyword map). A clotran function builds one with `(g/->point x y)`: the Lemmis reader defines `->point` in the module's ns (a keyword map, its
 components converted), and purefort emits the structure constructor `point(x, y)`; so a function may return it. The `_fn`
 wrapper module re-exports the record types, and a clotran dep's text carries the Lemmis modules it calls (`:ext-text`), with a
-module written twice kept once (`dedupe-modules`). Not done: a record with array or character components. Test: `test/multi/mu_ext`; DEVIATIONS 100 in clotran.
+module written twice kept once (`dedupe-modules`). Not done: a record with array or character components.
+
+A clotran function also calls a Lemmis function that returns a `string` (`interface` accepts a character(len=:) allocatable result): `test/multi/mu_str`. Test: `test/multi/mu_ext`; DEVIATIONS 100 in clotran.

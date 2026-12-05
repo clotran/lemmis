@@ -415,7 +415,7 @@
                                                             (or (not= :char (:k d)) (#{:star :alloc} (:len d))))   ; a string is character(len=*) only
                                                        (get ty/type-ts [(:k d) (or (:rank d) 0)])))
                                              ds)
-                                    ret (when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (not= :char (:k res)))
+                                    ret (when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (or (not= :char (:k res)) (= :alloc (:len res))))
                                           (get ty/type-ts [(:k res) 0]))]
                               :when (and (= :public (get-in acc [:names n] (:default acc))) ret (seq ts) (every? some? ts))]
                           [n [{:ts ts :ret ret :name n :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers n))}]]))]

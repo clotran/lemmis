@@ -1,0 +1,7 @@
+(ns mu_str.shout
+  "clotran calls a Lemmis function that returns a string."
+  (:require [mu_str.words :refer [greet]]))
+
+(defn hi ^clotran.host.string [^clotran.host.string n] (str (greet n) "!"))
+
+(defn same ^boolean [^clotran.host.string a ^clotran.host.string b] (= a b))

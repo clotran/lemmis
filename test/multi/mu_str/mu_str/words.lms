@@ -1,0 +1,9 @@
+module mu_str.words
+  implicit none
+contains
+  function greet(n) result(r)
+    string, intent(in) :: n
+    string :: r
+    r = "hello, " // n
+  end function greet
+end module mu_str.words
