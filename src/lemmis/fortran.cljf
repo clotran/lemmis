@@ -423,7 +423,7 @@
                                   :when (and (= :typedef (:spec sp)) (= :public (get-in acc [:names (:name sp)] (:default acc))))
                                   :let [cs (:comps (get (:types (:env r)) (:name sp)))]
                                   :when (and (seq cs) (every? (fn [[c t]] (and (#{:int8 :real8} (:k t)) (zero? (or (:rank t) 0)) (re-matches #"[a-z][a-z0-9_]*" c))) cs))]
-                              [(:name sp) {:fields (mapv (fn [[c t]] [c (if (= :int8 (:k t)) :long :double)]) cs)}]))
+                              [(:name sp) {:lib (:name unit) :fields (mapv (fn [[c t]] [c (if (= :int8 (:k t)) :long :double)]) cs)}]))
               subs (for [p (:procs unit)
                          :let [d (fsub-shape p ty/type-ts)]
                          :when (and d (= :public (get-in acc [:names (:name p)] (:default acc))))]

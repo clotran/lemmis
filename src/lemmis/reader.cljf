@@ -169,6 +169,12 @@
         param-defs (mapv (fn [[n en form]] (x/m env en (list (if (private? n) 'def- 'def) (symbol n) form))) params)
         penv (assoc env :host (or host #{}))
         proc-defs (mapv #(e/proc-form penv % (private? (:name %))) procs)
+        ;; ->name, the factory of a record of numbers (a clotran function that requires this module builds one with it)
+        factories (vec (for [sp (:specs unit) :when (and (= :typedef (:spec sp)) (not (private? (:name sp))))
+                             :let [cs (get-in env [:types (:name sp) :comps])]
+                             :when (and (seq cs) (every? (fn [[c t]] (and (#{:int8 :real8} (:k t)) (zero? (or (:rank t) 0)) (re-matches #"[a-z][a-z0-9_]*" c))) cs))]
+                         (x/m env sp (list 'defn (symbol (str "->" (:name sp))) (mapv (comp symbol first) cs)
+                                           (list* 'clojure.core/hash-map (mapcat (fn [[c t]] [(keyword c) (x/comp-conv t (symbol c))]) cs))))))
         main (when program? (first (e/main-form env (:specs unit) (:body unit) host)))
         _ (force! [param-defs proc-defs main])
         pool (map (fn [[s f]] (list 'def (with-meta s {:private true}) f)) (:order @(:pool env)))
@@ -181,5 +187,6 @@
           (concat (when (seq procs) [(x/m env unit (list* 'declare (map (comp symbol :name) procs)))])
                   (map #(x/m env unit %) pool)
                   (map (fn [f] (if (= 'def- (first f)) (list* 'def (with-meta (second f) {:private true}) (drop 2 f)) f)) param-defs)
+                  factories
                   proc-defs
                   (when main [main])))))

@@ -4,8 +4,10 @@ module mu_ext
   implicit none
 contains
   subroutine run()
-    type(point) :: p
+    type(point) :: p, q
     p = point(3.0d0, -4.5d0)
+    q = shift(shift(p, 1.0d0), 0.5d0)
     print *, norm1(p), dist2(p)
+    print *, q%x, q%y, norm1(q)
   end subroutine run
 end module mu_ext
