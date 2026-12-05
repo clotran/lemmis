@@ -322,13 +322,24 @@
    :string {:k :char :len nil}})
 (def type-ts (into {} (for [[ts t] ts-type] [[(:k t) (:rank t 0)] ts])))
 
+(defn ts->type
+  "The Lemmis type of clotran's type tag ts (a record is the derived type of its lower-case name), or nil."
+  [ts] (or (ts-type ts) (when (and (keyword? ts) (= "record" (namespace ts))) {:k :derived :tn (str/lower-case (name ts))})))
+
+(defn- type->ts
+  "clotran's type tag of the Lemmis type t of a scalar, or nil."
+  [env t]
+  (if (= :derived (:k t))
+    (when-let [r (get-in env [:types (:tn t) :record])] (keyword "record" r))
+    (get type-ts [(:k t) (or (:rank t) 0)])))
+
 (defn- cproc-call
   "[type args] of a call of the clotran function n (global g): the version is picked by the
   actual argument types; none that takes them is a B004 finding that lists the versions there are."
   [env e g sub?]
   (let [n (:v e) args (mapv #(tx env %) (:args e))
         _ (when (seq (:kwargs e)) (fail env e (str "keyword arguments to " n ", a clotran function, are refused")))
-        ts (mapv #(get type-ts [(:k (:t %)) (or (:rank (:t %)) 0)]) args)
+        ts (mapv #(type->ts env (:t %)) args)
         v (when (every? some? ts) (first (filter #(= ts (:ts %)) (:versions g))))]
     (cond
       (nil? v)
@@ -341,7 +352,7 @@
             (fail env e (str n " is not a pure procedure (clotran's pure Fortran marks a function pure only where nothing in it can fail): a pure procedure may reference only pure procedures (15.7)")))
           (when (and (not sub?) (= :nil (:ret v))) (fail env e (str n " is a subroutine for these arguments: write call " n "(...)")))
           (when (and sub? (not= :nil (:ret v))) (fail env e (str n " is a function for these arguments, not a subroutine")))
-          [(when-not sub? (assoc (ts-type (:ret v)) :rank 0)) args]))))
+          [(when-not sub? (assoc (ts->type (:ret v)) :rank 0)) args]))))
 
 (defn- iff-free
   "The variables (name, type) an if? reads, and whether it calls no procedure of the module (so the helper is pure)."
@@ -808,10 +819,11 @@
   (require 'clotran.purefort)
   (let [g ((resolve 'clotran.purefort/generate) path)
         iface (into {} (for [[n vs] (:interface g)
-                             :let [vs (filterv #(and (every? ts-type (:ts %)) (or (= :nil (:ret %)) (ts-type (:ret %)))) vs)]
+                             :let [vs (filterv #(and (every? ts->type (:ts %)) (or (= :nil (:ret %)) (ts->type (:ret %)))) vs)]
                              :when (seq vs)]
                          [n vs]))]
     {:module (:module g) :support (:support g) :module-text (:module-text g) :interface iface
+     :records (into {} (for [[n r] (:records g)] [(str/lower-case n) (str (str/replace (str/lower-case n) #"[^a-z0-9]" "_") "_t")]))
      :why (into {} (map (fn [[s w]] [(str/lower-case (str/replace (name s) #"[^A-Za-z0-9]" "_")) w]) (:skipped g)))}))
 
 (defn- import-cljf-names
@@ -892,7 +904,11 @@
        (if cljf?
          (let [dep (or (get @(:cache opts) dp) (let [r (pure-interface dp)] (swap! (:cache opts) assoc dp r) r))
                env (import-cljf-names env u dep)
-               u2 (cond-> (assoc u :lms dp :fmod (:module dep)) (:only u) (update :only (fn [ps] (filterv #((:interface dep) (second %)) ps))))]
+               recs (:records dep)   ; ext: a record is a derived type, written point_t in clotran's module: renamed to its Lemmis name
+               u2 (cond-> (assoc u :lms dp :fmod (:module dep))
+                    (:only u) (update :only (fn [ps] (vec (concat (filter #((:interface dep) (second %)) ps)
+                                                                  (keep (fn [[l r]] (when (contains? recs r) [l (get recs r)])) ps)))))
+                    (not (:only u)) (update :renames (fn [rs] (vec (concat rs (map (fn [[n f]] [n f]) recs))))))]
            (if (and (:only u) (empty? (:only u2)))
              [env deps (conj uses u)]
              [env (concat deps [[m dp nil (:module-text dep) (:support dep)]]) (conj uses u2)]))

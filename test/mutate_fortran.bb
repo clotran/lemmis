@@ -95,6 +95,9 @@
    ["typer.cljf" "(when (and (= :alloc (:len d)) (not= :in (:intent d)))" "(when (and false (not= :in (:intent d)))" "a string dummy may be changed through the call" :typer]
    ["reader.cljf" "(= :public (get-in acc [:names tn] (:default acc)))" "true" "a private type of a used module is imported" :typer]
    ["reader.cljf" "(keep (fn [[l r]] (when (contains? pub r) [l r])) (:only u))" "(map (fn [[l r]] [l r]) (:only u))" "use only: asks for a type the module does not have" :two-path]
+   ["reader.cljf" "(\"long\" \"int8\") :int8 :real8" "(\"long\" \"int8\") :real8 :real8" "a ^long record field is a real" :two-path]
+   ["typer.cljf" "(not (:only u)) (update :renames" "false (update :renames" "use of a clotran namespace without only: does not bring its records" :two-path]
+   ["typer.cljf" "(keyword \"record\" r))\n    (get type-ts" "nil)\n    (get type-ts" "a record argument has no clotran type" :two-path]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
@@ -103,7 +106,7 @@
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 
-(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") (str here "/multi/mu_type/mu_type.lms") (str here "/multi/mu_type/mu_type_all.lms") "--fuzz" "1" "25"])
+(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") (str here "/multi/mu_type/mu_type.lms") (str here "/multi/mu_type/mu_type_all.lms") (str here "/multi/mu_rec/mu_rec.lms") (str here "/multi/mu_rec/mu_rec_all.lms") "--fuzz" "1" "25"])
 
 (defn run-check [check src]
   (case check

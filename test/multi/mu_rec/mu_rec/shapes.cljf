@@ -1,0 +1,12 @@
+(ns mu_rec.shapes
+  "A clotran namespace with a record: Lemmis imports it as a derived type.")
+
+(defrecord Rect [^double w ^double h])
+
+(defrecord Tally [^long n ^double total])
+
+(defn area ^double [r] (* (:w r) (:h r)))
+
+(defn grow [r ^double k] (->Rect (* k (:w r)) (* k (:h r))))
+
+(defn bump [t ^double x] (->Tally (inc (:n t)) (+ (:total t) x)))

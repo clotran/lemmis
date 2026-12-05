@@ -46,6 +46,19 @@
       :else [ns :refer :all])))
 
 (declare module-env*)
+
+(defn- cljf-types
+  "ext: the records a clotran file defines as Lemmis derived types: {lower-case-name {:record Name :comps [[field type] ...]}}.
+  A field is integer(8) (^long) or real(8) (^double, or no hint: clotran's scientific default); a record with a field that
+  is not a lower-case Fortran name is left out."
+  [text]
+  (let [forms (try (read-string (str "[" text "]")) (catch clotran.host.throwable _ nil))]
+    (into {} (for [f forms :when (and (seq? f) (= 'defrecord (first f)))
+                   :let [nm (str (second f)) fs (nth f 2)]
+                   :when (every? #(re-matches #"[a-z][a-z0-9_]*" (name %)) fs)]
+               [(str/lower-case nm)
+                {:record nm
+                 :comps (vec (for [fl fs] [(name fl) {:k (case (some-> (:tag (meta fl)) name) ("long" "int8") :int8 :real8)}]))}]))))
 (def ^:private ^:dynamic *importing* #{})
 
 (defn- imported-types
@@ -61,17 +74,21 @@
     (when root
       (reduce
        (fn [ts u]
-         (let [dp (str root "/" (str/replace (:name u) "." "/") ".lms")
-               text (when-not (*importing* (:name u)) (try (slurp dp) (catch clotran.host.throwable _ nil)))
+         (let [base (str root "/" (str/replace (:name u) "." "/"))
+               dp (str base ".lms")
+               ctext (when-not (*importing* (:name u)) (try (slurp (str base ".cljf")) (catch clotran.host.throwable _ nil)))
+               text (when-not (or ctext (*importing* (:name u))) (try (slurp dp) (catch clotran.host.throwable _ nil)))
                dunit (when text (try (first (binding [*importing* (conj *importing* nm)] (parse/units text dp))) (catch clotran.host.throwable _ nil)))]
-           (if-not (and dunit (= :module (:unit dunit)))
+           (if-not (or ctext (and dunit (= :module (:unit dunit))))
              ts
-             (let [denv (binding [*importing* (conj *importing* nm)] (first (module-env* dp dunit)))
-                   acc (reduce (fn [a sp] (if (= :access (:spec sp))
-                                            (if (empty? (:names sp)) (assoc a :default (:v sp)) (reduce #(assoc-in %1 [:names %2] (:v sp)) a (:names sp)))
-                                            a))
-                               {:default :public :names {}} (:specs dunit))
-                   pub (into {} (filter (fn [[tn _]] (= :public (get-in acc [:names tn] (:default acc)))) (:types denv)))
+             (let [pub (if ctext
+                         (cljf-types ctext)
+                         (let [denv (binding [*importing* (conj *importing* nm)] (first (module-env* dp dunit)))
+                               acc (reduce (fn [a sp] (if (= :access (:spec sp))
+                                                        (if (empty? (:names sp)) (assoc a :default (:v sp)) (reduce #(assoc-in %1 [:names %2] (:v sp)) a (:names sp)))
+                                                        a))
+                                           {:default :public :names {}} (:specs dunit))]
+                           (into {} (filter (fn [[tn _]] (= :public (get-in acc [:names tn] (:default acc)))) (:types denv)))))
                    pairs (cond (:only u) (keep (fn [[l r]] (when (contains? pub r) [l r])) (:only u))
                                :else (concat (map (fn [k] [k k]) (remove (set (map second (:renames u))) (keys pub)))
                                              (keep (fn [[l r]] (when (contains? pub r) [l r])) (:renames u))))]

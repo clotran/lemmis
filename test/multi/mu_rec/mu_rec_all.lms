@@ -1,0 +1,10 @@
+module mu_rec_all
+  use mu_rec.shapes
+  implicit none
+contains
+  subroutine run()
+    type(rect) :: r
+    r = grow(rect(1.5d0, 4.0d0), 3.0d0)
+    print *, area(r), r%w
+  end subroutine run
+end module mu_rec_all

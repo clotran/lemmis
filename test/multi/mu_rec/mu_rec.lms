@@ -1,0 +1,15 @@
+module mu_rec
+  use mu_rec.shapes, only: rect, tally, area, grow, bump
+  implicit none
+contains
+  subroutine run()
+    type(rect) :: r, s
+    type(tally) :: t
+    r = rect(2.0d0, 3.5d0)
+    s = grow(r, 2.0d0)
+    print *, area(r), area(s), s%w, s%h
+    t = tally(1_8, 0.5d0)
+    t = bump(bump(t, 1.5d0), 2.0d0)
+    print *, t%n, t%total
+  end subroutine run
+end module mu_rec

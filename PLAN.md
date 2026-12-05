@@ -570,3 +570,10 @@ Not yet: string dummies other than intent(in), string results of Lemmis function
 the used file's typedefs (lemmis.reader/imported-types; `private :: t` hides a type; only: and renames work on types), so both paths know the type;
 compiled it is Fortran's own use. Interpreted values are keyword maps either way. Test: test/multi/mu_type, typer-errors/ty_private.
 Next for records: a clotran defrecord imported the same way (its fields' hints give the components; a Lemmis type emitted as a real defrecord so clotran code sees one value).
+
+### Records from clotran (2026-12-05)
+
+A clotran file's `defrecord` is a Lemmis derived type: `use mu_rec.shapes, only: rect, area, grow` (or plain `use`) gives `type(rect)`, `rect(w, h)`, `r%w`,
+and clotran functions that take or return the record are typed through its clotran type tag (:record/Rect). Fields are ^long (integer(8)) or ^double / no hint (real(8)), lower-case names only.
+Compiled: clotran's `rect_t` is renamed to `rect` in the use (a real Fortran type shared by both sides, no conversion); interpreted: Lemmis values are keyword maps and clotran reads them by keyword.
+Test: test/multi/mu_rec. Not yet: a Lemmis-defined type passed to a clotran function (clotran's purefort resolves record types only in its own file), a Lemmis type emitted as a real defrecord, records in arrays.
