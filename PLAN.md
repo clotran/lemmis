@@ -590,4 +590,6 @@ components converted), and purefort emits the structure constructor `point(x, y)
 wrapper module re-exports the record types, and a clotran dep's text carries the Lemmis modules it calls (`:ext-text`), with a
 module written twice kept once (`dedupe-modules`). Not done: a record with array or character components.
 
+A `string` dummy may now be intent(out) or intent(inout) (a deferred-length allocatable; its actual must be a string variable, else a type error; interpreted, the written value replaces the actual whole: `lemmis.rt/out-s`, not the leftmost-characters rule of a fixed-length character). Test: `fortran-cases/str_out.lms`, `typer-errors/str_outarg.lms`.
+
 A clotran function also calls a Lemmis function that returns a `string` (`interface` accepts a character(len=:) allocatable result): `test/multi/mu_str`. Test: `test/multi/mu_ext`; DEVIATIONS 100 in clotran.

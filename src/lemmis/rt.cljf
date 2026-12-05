@@ -119,6 +119,8 @@
   [old v] (if (and (string? old) (string? v) (< (count v) (count old))) (str v (subs old (count v))) v))
 (defn out "Actual k's value after the call: the subroutine's, else unchanged." [r k old]
   (if (sub? r) (leftmost old (nth r k)) old))
+(defn out-s "A string actual after the call: the subroutine's value as it is (a string has no length to keep), else unchanged."
+  [r k old] (if (sub? r) (nth r k) old))
 (defn out-unchanged
   "A function's own scalar dummy passed to a subroutine: the change could not reach the
   function's caller (version 0 returns only the result), so a change is refused."

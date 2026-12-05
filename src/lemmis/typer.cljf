@@ -292,6 +292,8 @@
         (when-not (variable-actual? env a)
           (fail env a (str "the dummy " dn " of " (:v e) " is intent(" (name (:intent d)) "): its actual must be a variable")))
         (let [v (get-in env [:vars (:v a)])]
+          (when (and (= :alloc (:len d)) (not= :alloc (:len v)))
+            (fail env a (str "the dummy " dn " of " (:v e) " is a string: its actual must be a string variable, not " (tname v))))
           (when (= :in (:intent v)) (fail env a (str (:v a) " is intent(in): it cannot be the actual of an intent(" (name (:intent d)) ") dummy")))
           (when (:do-var? v) (fail env a (str (:v a) " is the variable of an active DO loop: it cannot be the actual of an intent(" (name (:intent d)) ") dummy")))))))
   ;; 15.5.2.13: an entity changed through one dummy may not be referenced through another
@@ -578,8 +580,6 @@
         rn (result-name p)
         res (when rn (if (:type p) (assoc (x/type-kind env (:type p)) :rank 0) (get vars rn)))]
     {:dummies (mapv #(let [d (assoc (get vars %) :name %)]
-                       (when (and (= :alloc (:len d)) (not= :in (:intent d)))
-                         (fail env p (str "the string dummy " % " must be intent(in) (a string that is changed through a dummy is refused in version 0)")))
                        d) (:args p))
      :result (when res (select-keys res [:k :rank :len :tn]))}))
 

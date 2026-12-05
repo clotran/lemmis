@@ -96,7 +96,7 @@
                                   (when (and v (zero? (:rank v)) (not (:val? v)) (not (:param? v)) (not= :in (:intent v)) (not (:do-var? v)))
                                     [(symbol (:v a)) (if ((:fn-dummies env #{}) (:v a))
                                                        (list 'lemmis.rt/out-unchanged r k (symbol (:v a)) (str (:self env) "'s dummy " (:v a)))
-                                                       (list 'lemmis.rt/out r k (symbol (:v a))))]))))
+                                                       (list (if (= :alloc (:len v)) 'lemmis.rt/out-s 'lemmis.rt/out) r k (symbol (:v a))))]))))
                             args)
         asets (keep-indexed (fn [k a]
                               (when (= :ref (:op a))

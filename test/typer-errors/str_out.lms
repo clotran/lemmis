@@ -1,9 +1,0 @@
-! error: 5:3: the string dummy s must be intent(in) (a string that is changed through a dummy is refused in version 0)
-module str_out
-  implicit none
-contains
-  subroutine put(s)
-    string, intent(out) :: s
-    s = 'x'
-  end subroutine put
-end module str_out

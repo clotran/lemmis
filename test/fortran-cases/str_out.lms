@@ -1,0 +1,17 @@
+module str_out
+  implicit none
+contains
+  subroutine fill(n, s)
+    integer(8), intent(in) :: n
+    string, intent(out) :: s
+    s = "ab"
+    if (n > 1_8) s = s // "cd"
+  end subroutine fill
+  subroutine run()
+    string :: t
+    call fill(2_8, t)
+    print *, t, len(t)
+    call fill(1_8, t)
+    print *, t, len(t)
+  end subroutine run
+end module str_out

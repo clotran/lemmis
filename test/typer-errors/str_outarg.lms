@@ -1,0 +1,13 @@
+! error: 11:15: the dummy s of fill is a string: its actual must be a string variable, not character(len=4)
+module str_outarg
+  implicit none
+contains
+  subroutine fill(s)
+    string, intent(out) :: s
+    s = "ab"
+  end subroutine fill
+  subroutine run()
+    character(len=4) :: c
+    call fill(c)
+  end subroutine run
+end module str_outarg
