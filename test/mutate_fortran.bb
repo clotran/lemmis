@@ -83,6 +83,9 @@
    ["fortran.cljf" "(if (= (:name %) (:name out)) \"r\" (fname (:name %)))" "(fname (:name %))" "the subroutine wrapper does not pass its result as the out argument" :to-clotran]
    ["macro.cljf" "cond_thread_last(if?(t, f(args..., x), x), rest...)" "cond_thread_last(if?(t, f(x, args...), x), rest...)" "cond_thread_last threads first" :macro]
    ["macro.cljf" "cond_thread(if?(t, f(x), x), rest...)" "cond_thread(if?(t, x, f(x)), rest...)" "cond_thread applies f when the test fails" :macro]
+   ["fortran.cljf" "(or (not (written (:v n))) (and (= 1 (count (:args n))) (i? (first (:args n)))))" "true" "a loop reading another iteration's element becomes concurrent" :concurrent]
+   ["fortran.cljf" "(str I (fname (:var s)) \" = max(\" (ex ctx (:from s)) \", \" (ex ctx (:to s)) \" + 1)\")" "(str I \"continue\")" "the loop variable after a concurrent loop is not restored" :concurrent]
+   ["fortran.cljf" "(nil? (:step s)) (seq body)" "(seq body)" "a stepped DO becomes concurrent" :concurrent]
    ;; derived types
    ["fortran.cljf" "(when (:comp l) (str \"%\" (fname (:comp l))))" "nil" "a component assignment assigns the whole variable" :two-path-derived]
    ["emit.cljf" "(keyword (:comp l)) (x/comp-conv c (ex env (:e s)))" "(keyword (:comp l)) (ex env (:e s))" "a component is not converted to its kind on assignment" :two-path-derived]
@@ -98,6 +101,7 @@
     :two-path (apply p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") corpus)
     :two-path-derived (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/two_path.bb") (str here "/derived"))
     :partial (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/partial.bb"))
+    :concurrent (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/concurrent.bb"))
     :macro (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/macro.bb"))
     :typer (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/typer.bb"))
     :to-clotran (p/shell {:continue true :out :string :err :string :extra-env {"LEMMIS_SRC" src}} "bb" (str here "/to_clotran.bb") "--fuzz" "1" "6" (str here "/to-clotran/cl_calls"))))

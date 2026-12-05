@@ -146,6 +146,27 @@
     (concat (map #(str (ind d) "call lms_tag(" (ex ctx %) ")") (:items s)) [(str (ind d) "call lms_tag_end()")])
     [(str (ind d) "print *" (when (seq (:items s)) (str ", " (str/join ", " (map #(ex ctx %) (:items s))))))]))
 
+(defn- nodes [e] (tree-seq map? (fn [n] (filter map? (concat (vals (select-keys n [:a :b :e :idx :re :im])) (:args n) (vals (:kwargs n))))) e))
+
+(defn- concurrent?
+  "May this DO run as DO CONCURRENT? Only when the body is element assignments b(i) = e (i the loop variable, no
+  step), every read of an array that is assigned is the same element b(i), and every call is an intrinsic."
+  [s]
+  (let [i (:var s) body (:body s)
+        written (set (map #(get-in % [:lhs :name]) body))
+        i? #(and (= :name (:op %)) (= i (:v %)))
+        ok-ref? (fn [n] (case (:op n)
+                          :ref (cond (:intrinsic n) true
+                                     (:decl (:t n)) (or (not (written (:v n))) (and (= 1 (count (:args n))) (i? (first (:args n)))))
+                                     :else false)
+                          :name (not (written (:v n)))
+                          (:int :real :logical :complex :paren :un :bin) true
+                          false))]
+    (and (nil? (:step s)) (seq body)
+         (every? #(and (= :assign (:s %)) (not (:comp (:lhs %))) (i? (:idx (:lhs %))) (not= i (:name (:lhs %)))) body)
+         (every? ok-ref? (mapcat #(nodes (:e %)) body))
+         (every? ok-ref? (mapcat nodes [(:from s) (:to s)])))))
+
 (defn- stmt-lines [ctx s d]
   (let [I (ind d)]
     (case (:s s)
@@ -159,8 +180,13 @@
                           (range) (:arms s))
                   (when (seq (:else s)) (cons (str I "else") (block ctx (:else s) (inc d))))
                   [(str I "end if")])
-      :do (concat [(str I "do " (fname (:var s)) " = " (ex ctx (:from s)) ", " (ex ctx (:to s)) (when (:step s) (str ", " (ex ctx (:step s)))))]
-                  (block ctx (:body s) (inc d)) [(str I "end do")])
+      :do (if (and (:concurrent ctx) (concurrent? s))
+            (concat [(str I "do concurrent (" (fname (:var s)) " = " (ex ctx (:from s)) ":" (ex ctx (:to s)) ")")]
+                    (block ctx (:body s) (inc d)) [(str I "end do")
+                    ;; a DO leaves its variable at the first value past the range; DO CONCURRENT leaves it alone
+                    (str I (fname (:var s)) " = max(" (ex ctx (:from s)) ", " (ex ctx (:to s)) " + 1)")])
+            (concat [(str I "do " (fname (:var s)) " = " (ex ctx (:from s)) ", " (ex ctx (:to s)) (when (:step s) (str ", " (ex ctx (:step s)))))]
+                  (block ctx (:body s) (inc d)) [(str I "end do")]))
       :dowhile (concat [(str I "do while (" (ex ctx (:c s)) ")")] (block ctx (:body s) (inc d)) [(str I "end do")])
       :doin (let [a (ex ctx (:coll s)) i (:idx s)]
               (concat [(str I "do " i " = lbound(" a ", 1), ubound(" a ", 1)")
@@ -259,7 +285,7 @@
          skipped (when partial? (sort (keep (fn [[n {:keys [tier]}]] (when (= :B tier) n)) (:procs r))))
          helpers (atom [])
          taken (atom (set (map :name (:procs unit))))
-         ctx {:tagged (:tagged opts)
+         ctx {:tagged (:tagged opts) :concurrent (:concurrent opts)
               :helper! (fn [stage]
                          (let [nm (first (remove @taken (map #(str "lms_pipe" %) (iterate inc 1))))]
                            (swap! taken conj nm)
@@ -411,7 +437,7 @@
     (:procs r)))
 
 (defn -main
-  "clotran -m lemmis.fortran [--report | --partial | --tagged | --explain CODE] FILE.lms [OUT.f90]"
+  "clotran -m lemmis.fortran [--report | --partial | --concurrent | --tagged | --explain CODE] FILE.lms [OUT.f90]"
   [& args]
   (let [flags (set (filter #(str/starts-with? % "--") args))
         [f out] (remove #(str/starts-with? % "--") args)]
@@ -421,6 +447,6 @@
       (flags "--report") (report (slurp f) f)
       (flags "--expand") (do (println ((resolve 'lemmis.macro/expand) (slurp f) f (flags "--once")))
                           (when (flags "--tier") (println) (report (slurp f) f)))
-      :else (let [t (to-fortran-all (slurp f) f {:tagged (flags "--tagged") :partial (flags "--partial")})]
+      :else (let [t (to-fortran-all (slurp f) f {:tagged (flags "--tagged") :partial (flags "--partial") :concurrent (flags "--concurrent")})]
               (if out (spit out t) (print t))
               (flush)))))

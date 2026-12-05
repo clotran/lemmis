@@ -7,9 +7,10 @@
   (doseq [[i p] (map-indexed vector files)]
     (println "===" p)
     (try
-      (let [src (slurp p)]
-        (spit (str out "/" i ".plain.f90") (lemmis.fortran/to-fortran-all src p))
-        (spit (str out "/" i ".tagged.f90") (lemmis.fortran/to-fortran-all src p {:tagged true}))
+      (let [src (slurp p)
+            conc (boolean (clotran.host.system/getenv "LEMMIS_CONCURRENT"))]   ; the mutation/CI arm: do concurrent where it is safe
+        (spit (str out "/" i ".plain.f90") (lemmis.fortran/to-fortran-all src p {:concurrent conc}))
+        (spit (str out "/" i ".tagged.f90") (lemmis.fortran/to-fortran-all src p {:tagged true :concurrent conc}))
         (println "ok"))
       (catch clotran.host.exception e
         (println (if (:tier-b (ex-data e)) "tier-b:" "!!!") (ex-message e))))

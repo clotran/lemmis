@@ -541,3 +541,11 @@ subroutine as a function of the same name calling it) and clotran uses that modu
 Test: test/to-clotran/cl_calls (polar, divmod), 2 mutation rules.
 
 **cond_thread, cond_thread_last** (2026-12-04): the pure form of Clojure's `cond->`/`cond->>` (`cond_thread(x, test, f(args...), ...)`): each step is `if?(test, f(x, args...), x)`. A macro name cannot contain `->` (it lexes as two tokens), hence the spelling. x is written twice per step, so n steps grow as 2^n text; keep them few. `some->` has no meaning in tier A (a Fortran scalar is never nil). Tests in test/macro/case.lms with the built-in form in ref/.
+
+### Accelerators, first slice: DO CONCURRENT (2026-12-04)
+
+`lemmis.fortran --concurrent` (opt :concurrent) writes a DO as `do concurrent (i = a:b)` only when it is provably safe: no step, the body is
+only element assignments b(i) = e, every read of an array the loop assigns is the same element b(i), every call an intrinsic, bounds do
+not read assigned arrays. `i` is set after the loop to what a DO leaves (max(a, b + 1)). Anything else stays a DO. Fortran compilers
+turn DO CONCURRENT into threads or GPU kernels (flang -fdo-concurrent-to-openmp, gfortran -ftree-parallelize-loops, nvfortran -stdpar);
+OpenMP target, coarrays and the fixed-point reductions are the next slices. test/concurrent.bb (+ two-path oracle with LEMMIS_CONCURRENT=1), 3 mutation rules.
