@@ -1,7 +1,7 @@
 ! a Lemmis module calling a clotran namespace through its pure-Fortran module (clotran compile --pure):
 ! the specific procedure is picked by the argument types, and the output needs no clotran at run time
 module mu_cljf
-  use mu_cljf.stats, only: mean, spread, sq, cube, big, describe, wlen
+  use mu_cljf.stats, only: mean, spread, sq, cube, big, describe, wlen, greet
   implicit none
 contains
   ! big is pure Fortran (nothing in it can fail), so a pure procedure may call it
@@ -23,5 +23,7 @@ contains
     end do
     print *, nbig(a), nbig(b)
     print *, wlen('hello'), wlen('')
+    print *, greet('bob')
+    print *, wlen(greet('al'))
   end subroutine run
 end module mu_cljf
