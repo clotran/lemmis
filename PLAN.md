@@ -577,3 +577,13 @@ A clotran file's `defrecord` is a Lemmis derived type: `use mu_rec.shapes, only:
 and clotran functions that take or return the record are typed through its clotran type tag (:record/Rect). Fields are ^long (integer(8)) or ^double / no hint (real(8)), lower-case names only.
 Compiled: clotran's `rect_t` is renamed to `rect` in the use (a real Fortran type shared by both sides, no conversion); interpreted: Lemmis values are keyword maps and clotran reads them by keyword.
 Test: test/multi/mu_rec. Not yet: a Lemmis-defined type passed to a clotran function (clotran's purefort resolves record types only in its own file), a Lemmis type emitted as a real defrecord, records in arrays.
+
+## A Lemmis record read by a clotran function (2026-12-05)
+
+The other direction of "Records from clotran": a tier-A clotran function that looks up fields (`(:x p)`) of a public derived
+type of a Lemmis module its ns requires is typed as that record. `lemmis.fortran/interface` now answers `:records` (public
+types whose components are all integer(8) or real(8) scalars with lower-case names); `clotran.lmsface/external-records` hands
+them to `purefort` and `tiers`, which type the parameter as `:record/point`, do not define the type, and `use mod, only: point`.
+Lemmis's typer maps a derived type to the tag `:record/<name>` when it is not a clotran record. Interpreted nothing changes (a
+keyword map). Not done: constructing the record in clotran (no `->point` factory), a Lemmis module that also has subroutine wrappers
+(its `_fn` module may not re-export the type), a clotran function returning it. Test: `test/multi/mu_ext`; DEVIATIONS 100 in clotran.

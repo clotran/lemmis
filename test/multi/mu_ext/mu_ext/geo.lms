@@ -1,0 +1,6 @@
+module mu_ext.geo
+  implicit none
+  type :: point
+    real(8) :: x, y
+  end type point
+end module mu_ext.geo

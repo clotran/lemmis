@@ -330,7 +330,7 @@
   "clotran's type tag of the Lemmis type t of a scalar, or nil."
   [env t]
   (if (= :derived (:k t))
-    (when-let [r (get-in env [:types (:tn t) :record])] (keyword "record" r))
+    (keyword "record" (or (get-in env [:types (:tn t) :record]) (:tn t)))
     (get type-ts [(:k t) (or (:rank t) 0)])))
 
 (defn- cproc-call
@@ -823,7 +823,7 @@
                              :when (seq vs)]
                          [n vs]))]
     {:module (:module g) :support (:support g) :module-text (:module-text g) :interface iface
-     :records (into {} (for [[n r] (:records g)] [(str/lower-case n) (str (str/replace (str/lower-case n) #"[^a-z0-9]" "_") "_t")]))
+     :records (into {} (for [[n r] (:records g) :when (not (:ext r))] [(str/lower-case n) (str (str/replace (str/lower-case n) #"[^a-z0-9]" "_") "_t")]))
      :why (into {} (map (fn [[s w]] [(str/lower-case (str/replace (name s) #"[^A-Za-z0-9]" "_")) w]) (:skipped g)))}))
 
 (defn- import-cljf-names
@@ -908,7 +908,7 @@
                u2 (cond-> (assoc u :lms dp :fmod (:module dep))
                     (:only u) (update :only (fn [ps] (vec (concat (filter #((:interface dep) (second %)) ps)
                                                                   (keep (fn [[l r]] (when (contains? recs r) [l (get recs r)])) ps)))))
-                    (not (:only u)) (update :renames (fn [rs] (vec (concat rs (map (fn [[n f]] [n f]) recs))))))]
+                    (and (not (:only u)) (seq recs)) (update :renames (fn [rs] (vec (concat rs (map (fn [[n f]] [n f]) recs))))))]
            (if (and (:only u) (empty? (:only u2)))
              [env deps (conj uses u)]
              [env (concat deps [[m dp nil (:module-text dep) (:support dep)]]) (conj uses u2)]))

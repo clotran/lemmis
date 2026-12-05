@@ -1,0 +1,5 @@
+(ns mu_ext.shapes
+  "A clotran namespace that reads a record Lemmis defines."
+  (:require [mu_ext.geo]))
+
+(defn norm1 ^double [p] (+ (abs (:x p)) (abs (:y p))))

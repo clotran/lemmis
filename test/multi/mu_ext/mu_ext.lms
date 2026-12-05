@@ -1,0 +1,11 @@
+module mu_ext
+  use mu_ext.geo
+  use mu_ext.shapes
+  implicit none
+contains
+  subroutine run()
+    type(point) :: p
+    p = point(3.0d0, -4.5d0)
+    print *, norm1(p)
+  end subroutine run
+end module mu_ext

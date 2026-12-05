@@ -410,7 +410,12 @@
                                           (get ty/type-ts [(:k res) 0]))]
                               :when (and (= :public (get-in acc [:names n] (:default acc))) ret (seq ts) (every? some? ts))]
                           [n [{:ts ts :ret ret :name n :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers n))}]]))]
-        (let [subs (for [p (:procs unit)
+        (let [recs (into {} (for [sp (:specs unit)
+                                  :when (and (= :typedef (:spec sp)) (= :public (get-in acc [:names (:name sp)] (:default acc))))
+                                  :let [cs (:comps (get (:types (:env r)) (:name sp)))]
+                                  :when (and (seq cs) (every? (fn [[c t]] (and (#{:int8 :real8} (:k t)) (zero? (or (:rank t) 0)) (re-matches #"[a-z][a-z0-9_]*" c))) cs))]
+                              [(:name sp) {:fields (mapv (fn [[c t]] [c (if (= :int8 (:k t)) :long :double)]) cs)}]))
+              subs (for [p (:procs unit)
                          :let [d (fsub-shape p ty/type-ts)]
                          :when (and d (= :public (get-in acc [:names (:name p)] (:default acc))))]
                      [p d])
@@ -418,8 +423,8 @@
               fm (str m "_fn")
               procs (into procs (for [[p {:keys [ts ret]}] subs]
                                   [(:name p) [{:ts ts :ret ret :name (:name p) :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers (:name p)))}]]))]
-          (when (seq procs)
-            {:module (if (seq subs) fm m) :procs procs
+          (when (or (seq procs) (seq recs))
+            {:module (if (seq subs) fm m) :procs procs :records recs
              :text (str (to-fortran-all text path {}) (when (seq subs) (str "\n" (sub-wrapper-module m fm unit subs procs))))}))))))
 
 ;; ---- the report, in clotran compile --report's form (clotran/src/clj/clotran/tiers.cljf)

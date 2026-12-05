@@ -106,7 +106,7 @@
 
 (def mutations (if only (filterv #(or (str/includes? (nth % 3) only) (= only (name (nth % 4)))) mutations) mutations))
 
-(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") (str here "/multi/mu_type/mu_type.lms") (str here "/multi/mu_type/mu_type_all.lms") (str here "/multi/mu_rec/mu_rec.lms") (str here "/multi/mu_rec/mu_rec_all.lms") "--fuzz" "1" "25"])
+(def corpus [(str here "/cases") (str here "/model-cases") (str here "/fortran-cases") (str here "/multi/mu_basic/mu_basic.lms") (str here "/multi/mu_whole/mu_whole.lms") (str here "/multi/mu_type/mu_type.lms") (str here "/multi/mu_type/mu_type_all.lms") (str here "/multi/mu_rec/mu_rec.lms") (str here "/multi/mu_rec/mu_rec_all.lms") (str here "/multi/mu_ext/mu_ext.lms") "--fuzz" "1" "25"])
 
 (defn run-check [check src]
   (case check
