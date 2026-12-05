@@ -13,6 +13,8 @@
 
 (defn cube ^long [^long n] (* n n n))
 
+(defn wlen ^long [^clotran.host.string s] (count s))
+
 (defn big [xs] (count (filter #(> % 10.0) xs)))
 
 ;; a map is a heap value: tier B, not lowered, so it is left out of the Fortran use

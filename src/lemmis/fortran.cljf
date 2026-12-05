@@ -338,7 +338,7 @@
           scalar? #(zero? (or (:rank %) 0))
           ins (filter #(= :in (:intent %)) ds)
           outs (filter #(= :out (:intent %)) ds)]
-      (when (and (seq ds) (every? scalar? ds) (= 1 (count outs)) (= (count ds) (inc (count ins))) (seq ins))
+      (when (and (seq ds) (every? scalar? ds) (not-any? #(= :char (:k %)) ds) (= 1 (count outs)) (= (count ds) (inc (count ins))) (seq ins))
         (let [ts (mapv #(get type-ts [(:k %) 0]) ins) ret (get type-ts [(:k (first outs)) 0])]
           (when (and ret (every? some? ts))
             {:ts ts :ret ret :out (first outs) :dummies ds}))))))
@@ -380,10 +380,11 @@
             procs (into {}
                         (for [p (:procs unit)
                               :let [n (:name p) sig (:sig p) res (:result sig) ds (:dummies sig)
-                                    ts (mapv (fn [d] (when (and (= :in (:intent d)) (or (zero? (or (:rank d) 0)) (= :colon (:hi d))))
+                                    ts (mapv (fn [d] (when (and (= :in (:intent d)) (or (zero? (or (:rank d) 0)) (= :colon (:hi d)))
+                                                            (or (not= :char (:k d)) (= :star (:len d))))   ; a string is character(len=*) only
                                                        (get ty/type-ts [(:k d) (or (:rank d) 0)])))
                                              ds)
-                                    ret (when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)))
+                                    ret (when (and (= :function (:kind p)) res (zero? (or (:rank res) 0)) (not= :char (:k res)))
                                           (get ty/type-ts [(:k res) 0]))]
                               :when (and (= :public (get-in acc [:names n] (:default acc))) ret (seq ts) (every? some? ts))]
                           [n [{:ts ts :ret ret :name n :fpure (boolean (some #{"pure"} (:prefixes p))) :prints (boolean (printers n))}]]))]

@@ -549,3 +549,10 @@ only element assignments b(i) = e, every read of an array the loop assigns is th
 not read assigned arrays. `i` is set after the loop to what a DO leaves (max(a, b + 1)). Anything else stays a DO. Fortran compilers
 turn DO CONCURRENT into threads or GPU kernels (flang -fdo-concurrent-to-openmp, gfortran -ftree-parallelize-loops, nvfortran -stdpar);
 OpenMP target, coarrays and the fixed-point reductions are the next slices. test/concurrent.bb (+ two-path oracle with LEMMIS_CONCURRENT=1), 3 mutation rules.
+
+### Strings across the seam (2026-12-05)
+
+clotran's pure path already lowers a string parameter (hint `^clotran.host.string`, not `^String`), so only Lemmis lacked the type: `:string` is now a seam type
+(`character(len=*)` dummies of a Lemmis function that a clotran function may call; a character actual passed to a clotran function). Both directions are tested
+(test/to-clotran/cl_calls slen, is_abc; test/multi/mu_cljf wlen). Not yet: a string RESULT in either direction (a Lemmis fixed-length character result is not exposed), bytes versus characters
+for non-ASCII text (clotran counts UTF-8 characters, Fortran bytes; the tests are ASCII), records.

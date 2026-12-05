@@ -14,6 +14,10 @@
 
 (defn twice-it ^double [^double x] (+ 1.0 (s/twice x)))
 
+(defn str-len ^long [^clotran.host.string s] (s/slen s))
+
+(defn abc? ^long [^clotran.host.string s] (if (s/is_abc s) 1 0))
+
 (defn via-sub ^double [^double x] (+ 1.0 (s/polar x 2.0 3.0)))
 
 (defn quot-of ^long [^long a ^long b] (s/divmod a b))
@@ -28,4 +32,5 @@
     (println "tri-sum" (tri-sum 10))
     (println "signs" (sign-of 5) (sign-of -3) (sign-of 0))
     (println "twice-it" (twice-it 2.5))
+    (println "strings" (str-len "hello") (str-len "") (abc? "abc") (abc? "abd"))
     (println "via-sub" (via-sub 1.5) "quot-of" (quot-of 17 5))))

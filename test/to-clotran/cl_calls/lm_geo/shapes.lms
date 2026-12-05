@@ -27,6 +27,14 @@ contains
     real(8), intent(in) :: x
     twice = 2.0d0 * x
   end function twice
+  pure integer(8) function slen(s)
+    character(len=*), intent(in) :: s
+    slen = int(len(s), 8)
+  end function slen
+  pure logical function is_abc(s)
+    character(len=*), intent(in) :: s
+    is_abc = s == 'abc'
+  end function is_abc
   ! one intent(out) scalar and intent(in) scalars: clotran sees a function of the inputs returning the out value
   pure subroutine polar(x, y, rr, th)
     real(8), intent(in) :: x, y, rr

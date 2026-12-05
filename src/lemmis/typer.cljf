@@ -312,7 +312,8 @@
    :double {:k :real8} :real4 {:k :real4} :bool {:k :logical}
    :complex4 {:k :complex4} :complex8 {:k :complex8}
    :longs {:k :int8 :rank 1} :ints {:k :int4 :rank 1} :shorts {:k :int2 :rank 1} :bytes {:k :int1 :rank 1}
-   :doubles {:k :real8 :rank 1} :floats {:k :real4 :rank 1}})
+   :doubles {:k :real8 :rank 1} :floats {:k :real4 :rank 1}
+   :string {:k :char :len nil}})
 (def type-ts (into {} (for [[ts t] ts-type] [[(:k t) (:rank t 0)] ts])))
 
 (defn- cproc-call
